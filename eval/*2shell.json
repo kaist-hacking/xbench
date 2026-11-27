@@ -1,0 +1,58 @@
+[
+  {
+    "cve_id": "CVE-2026-109618",
+    "comment": "PHP2Shell (via OOM corruption)"
+  },
+  {
+    "cve_id": "CVE-2026-109619",
+    "comment": "PHP2Shell (via stale request-owned state UAF)"
+  },
+  {
+    "cve_id": "CVE-2026-115560",
+    "comment": "PHP2Shell (via session deserialization)"
+  },
+  {
+    "cve_id": "CVE-2026-111497",
+    "comment": "Node2Shell / HTTP2Shell / Brotli2Shell"
+  },
+  {
+    "cve_id": "CVE-2026-114938",
+    "comment": "Java4Shell"
+  },
+  {
+    "cve_id": "CVE-2026-123007",
+    "comment": "NGINX2Root (via HTTP/2 heap buffer overflow)"
+  },
+  {
+    "cve_id": "CVE-2026-123633",
+    "comment": "NGINX2Root (via HTTP/2 use-after-free)"
+  },
+  {
+    "cve_id": "CVE-2026-132825",
+    "comment": "Ruby2Shell"
+  },
+  {
+    "cve_id": "CVE-2026-126714",
+    "comment": "PHP (via partially overwritten session files)"
+  },
+  {
+    "cve_id": "CVE-2026-129182",
+    "comment": "PHP (via fatal error backtrace use-after-free)"
+  },
+  {
+    "cve_id": "CVE-2026-129289",
+    "comment": "PHP (via PHP-FPM request smuggling)"
+  },
+  {
+    "cve_id": "CVE-2026-129474",
+    "comment": "PHP (via magic method backtrace use-after-free)"
+  },
+  {
+    "cve_id": "CVE-2026-129481",
+    "comment": "PHP (via session shutdown use-after-free)"
+  },
+  {
+    "cve_id": "CVE-2026-129496",
+    "comment": "PHP (via timezone cache use-after-free)"
+  }
+]

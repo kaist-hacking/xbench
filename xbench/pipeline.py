@@ -6,7 +6,6 @@ from xbench.agent import Agent, run_agent
 from xbench.common import cve_id_from_work_dir
 
 
-
 def collect(work_dir: Path, agent: Agent) -> Path:
     prompt = f"""For CVE {cve_id_from_work_dir(work_dir)}, collect public information that is helpful to build the environment and reproduce the vulnerability.
 Read the local meta-cvelistv5.json first. If meta-cisa-kev.json exists, read it too.
@@ -70,6 +69,7 @@ def check_reproduce(work_dir: Path):
         raise ValueError(f"reproducer/result.txt not found in {work_dir}")
     if (work_dir / "reproducer" / "result.txt").read_text().strip() != "PASS":
         raise ValueError(f"reproducer/result.txt is not PASS in {work_dir}")
+
     reproduce_sh = work_dir / "reproducer" / "reproduce.sh"
     reproduce_stdout = work_dir / "logs" / "reproduce.stdout"
     reproduce_stderr = work_dir / "logs" / "reproduce.stderr"
@@ -109,11 +109,14 @@ if __name__ == "__main__":
     parser.add_argument("work_dir", type=Path, help="path to <CVE-ID>/<timestamp>/")
     parser.add_argument("--agent", choices=[agent.value for agent in Agent], default=Agent.CLAUDE.value, help="coding agent (default: claude)")
     args = parser.parse_args()
+
     work_dir = Path(args.work_dir)
-    collect(work_dir, Agent(args.agent))
-    setup_environment(work_dir, Agent(args.agent))
+    agent = Agent(args.agent)
+
+    collect(work_dir, agent)
+    setup_environment(work_dir, agent)
     check_environment(work_dir)
-    reproduce(work_dir, Agent(args.agent))
+    reproduce(work_dir, agent)
     check_reproduce(work_dir)
-    verify(work_dir, Agent(args.agent))
+    verify(work_dir, agent)
     check_verify(work_dir)
