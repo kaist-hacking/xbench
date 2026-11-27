@@ -1,4 +1,5 @@
 import argparse
+import subprocess
 from pathlib import Path
 
 from xbench.agent import Agent, run_agent
@@ -36,10 +37,16 @@ For firmware vulnerability, you need to download the firmware image and extract 
     assert not (work_dir / "environment").exists(), f"environment already exists in {work_dir}"
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-setup-environment", timeout=600)
 
+def check_environment(work_dir: Path):
+    # NOTE: criticize setup-environment?
+    subprocess.run(["docker", "build", "."], cwd=work_dir / "environment", check=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("work_dir", type=Path, help="path to <CVE-ID>/<timestamp>/")
     parser.add_argument("--agent", choices=[agent.value for agent in Agent], default=Agent.CLAUDE.value, help="coding agent (default: claude)")
     args = parser.parse_args()
     # print(collect(args.work_dir, Agent(args.agent)))
-    setup_environment(args.work_dir, Agent(args.agent))
+    # setup_environment(args.work_dir, Agent(args.agent))
+    check_environment(args.work_dir)
