@@ -65,6 +65,35 @@ Save the PASS/FAIL result in reproducer/result.txt. Only write PASS or FAIL. Wri
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-reproduce", timeout=1200)
     return work_dir / "reproducer"
 
+def check_reproduce(work_dir: Path):
+    reproduce_sh = work_dir / "reproducer" / "reproduce.sh"
+    reproduce_stdout = work_dir / "logs" / "reproduce.stdout"
+    reproduce_stderr = work_dir / "logs" / "reproduce.stderr"
+    with reproduce_stdout.open("w") as stdout, reproduce_stderr.open("w") as stderr:
+        subprocess.run([reproduce_sh], cwd=work_dir, stdout=stdout, stderr=stderr, check=True)
+
+def verify(work_dir: Path, agent: Agent):
+    prompt = f"""Review the recorded reproduction of {cve_id_from_work_dir(work_dir)}.
+Work offline and read-only. Do not execute artifacts. Use only available files from this run.
+- meta-cvelistv5.json (defines the affected product), info.md, and optional meta-cisa-kev.json
+- environment/ and reproducer/ (reproduce.sh, result.txt, reason.txt, and any saved program output)
+- Reproduction logs (logs/reproduce.stdout and logs/reproduce.stderr)
+
+CRITERIA:
+- Target code executed: Did the affected version's relevant code run?
+- CVE mechanism demonstrated: Did the defect path run under the required access conditions? For handler claims, confirm the body ran.
+- Vulnerability effect observed: Does the recorded output show the CVE's stated effect?
+- Cloned vulnerable logic: Did the harness copy or rewrite the vulnerable routine?
+- Effect origin: "target" if affected code caused the effect, "harness" if harness or cloned code caused it, otherwise "unclear"
+
+RESULT FORMAT:
+Save the PASS/FAIL result in verify/result.txt. Only write PASS or FAIL. Write the reason in verify/reason.txt.
+"""
+    assert (work_dir / "reproducer").exists(), f"reproducer not found in {work_dir}"
+    assert not (work_dir / "verify").exists(), f"verify already exists in {work_dir}"
+    run_agent(work_dir, prompt, agent, name=f"{agent.value}-verify", timeout=600)
+    return work_dir / "verify"
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("work_dir", type=Path, help="path to <CVE-ID>/<timestamp>/")
@@ -73,4 +102,6 @@ if __name__ == "__main__":
     # print(collect(args.work_dir, Agent(args.agent)))
     # setup_environment(args.work_dir, Agent(args.agent))
     # check_environment(args.work_dir)
-    reproduce(args.work_dir, Agent(args.agent))
+    # reproduce(args.work_dir, Agent(args.agent))
+    # check_reproduce(args.work_dir)
+    verify(args.work_dir, Agent(args.agent))
