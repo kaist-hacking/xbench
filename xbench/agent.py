@@ -5,8 +5,7 @@ from pathlib import Path
 from enum import Enum
 import subprocess
 from uuid import uuid4
-
-
+import time
 class Agent(Enum):
     CODEX = "codex"
     CLAUDE = "claude"
@@ -20,7 +19,8 @@ def run_agent(workspace: Path, prompt: str, agent: Agent, name: str = "test", ti
         case _:
             raise ValueError(f"Invalid agent: {agent}")
 
-    cleanup = ["sbx", "rm", "--force", name]
+    sbx_name = f"xbench-{time.time()}"
+    cleanup = ["sbx", "rm", "--force", sbx_name]
     log_dir = workspace / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     with ExitStack() as streams:
@@ -29,11 +29,11 @@ def run_agent(workspace: Path, prompt: str, agent: Agent, name: str = "test", ti
         subprocess.run(cleanup, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False, timeout=60)
         try:
             subprocess.run(
-                ["sbx", "create", "--name", name, agent.value, str(workspace.resolve())],
+                ["sbx", "create", "--name", sbx_name, agent.value, str(workspace.resolve())],
                 stdout=sbx_stdout, stderr=sbx_stderr, check=True, timeout=60
             )
             subprocess.run(
-                ["sbx", "exec", "-i", name, *command],
+                ["sbx", "exec", "-i", sbx_name, *command],
                 input=prompt, text=True, stdout=sbx_stdout, stderr=sbx_stderr, check=True, timeout=timeout
             )
         finally:
