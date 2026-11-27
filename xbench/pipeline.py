@@ -35,7 +35,7 @@ For firmware vulnerability, you need to download the firmware image and extract 
 """
     assert (work_dir / "info.md").is_file(), f"info.md not found in {work_dir}"
     assert not (work_dir / "environment").exists(), f"environment already exists in {work_dir}"
-    run_agent(work_dir, prompt, agent, name=f"{agent.value}-setup-environment", timeout=600)
+    run_agent(work_dir, prompt, agent, name=f"{agent.value}-setup-environment", timeout=1200)
 
 def check_environment(work_dir: Path):
     # NOTE: criticize setup-environment?
