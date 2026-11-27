@@ -11,12 +11,12 @@ class Agent(Enum):
     CODEX = "codex"
     CLAUDE = "claude"
 
-def run_agent(workspace: Path, prompt: str, agent: Agent, name: str = "default", timeout: int = 300):
+def run_agent(workspace: Path, prompt: str, agent: Agent, name: str = "test", timeout: int = 300):
     match agent:
         case Agent.CODEX:
             command = ["codex", "exec", "--skip-git-repo-check", "--model", "gpt-5.6-sol"]
         case Agent.CLAUDE:
-            command = ["claude", "--print", "--output-format", "json", "--dangerously-skip-permissions"]
+            command = ["claude", "--print", "--output-format", "json", "--dangerously-skip-permissions", "--model", "claude-opus-5-5"]
         case _:
             raise ValueError(f"Invalid agent: {agent}")
 
