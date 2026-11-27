@@ -1,0 +1,182 @@
+const form = document.getElementById("filters");
+let query;
+
+function loadFromUrl() {
+  const params = new URLSearchParams(location.search);
+  form.elements.q.value = params.get("q") || "";
+  form.elements.remote.checked = params.get("remote") === "1";
+  form.elements.critical.checked = params.get("critical") === "1";
+  form.elements.runs.checked = params.get("runs") === "1";
+  form.elements.kev.value = params.get("kev") || "all";
+  query = new URLSearchParams(new FormData(form));
+  if (params.has("page")) query.set("page", params.get("page"));
+  loadCatalog();
+}
+
+form.onchange = ({target}) => {
+  if (target === form.elements.q) return;
+  const filters = new URLSearchParams(new FormData(form));
+  filters.set("q", query.get("q"));
+  history.pushState(null, "", "?" + filters);
+  query = filters;
+  loadCatalog();
+};
+
+async function request(url, options) {
+  const response = await fetch(url, options);
+  const result = await response.json();
+  if (!response.ok) {
+    const error = new Error(result.error || `Request failed (${response.status})`);
+    error.sync = result.sync;
+    throw error;
+  }
+  return result;
+}
+
+function addDetail(cell, text) {
+  if (!text) return;
+  const detail = document.createElement("div");
+  detail.textContent = text;
+  cell.append(detail);
+}
+
+function runState(run) {
+  const states = {completed: "Completed", failed: "Failed", running: "Running"};
+  const state = states[run.state];
+  if (!state) return "Outcome unreported";
+  return run.stateScope === "stage" ? `Stage ${state.toLowerCase()}` : state;
+}
+
+function addHistory(cell, entry, expanded) {
+  if (!entry.runs?.length) {
+    cell.textContent = entry.runsError || "—";
+    return;
+  }
+  const details = document.createElement("details");
+  details.open = expanded.has(entry.cveId);
+  details.dataset.cve = entry.cveId;
+  const summary = document.createElement("summary");
+  summary.id = "history-" + entry.cveId;
+  const count = entry.runs.length;
+  summary.textContent = `${count} ${count === 1 ? "run" : "runs"} · ${runState(entry.runs[0])}`;
+  const list = document.createElement("ul");
+  for (const run of entry.runs) {
+    const item = document.createElement("li");
+    item.textContent = `${run.id} · ${runState(run)}`;
+    addDetail(item, run.agent);
+    if (run.elapsedSeconds !== null) addDetail(item, `Recorded duration · ${run.elapsedSeconds} s`);
+    if (run.callsSucceeded || run.callsFailed) {
+      addDetail(item, `Recorded agent calls · ${run.callsSucceeded} succeeded, ${run.callsFailed} failed`);
+    }
+    if (run.callSeconds !== null) addDetail(item, `Recorded agent time · ${run.callSeconds.toFixed(1)} s`);
+    if (run.llmCostUsd !== null) addDetail(item, `Recorded cost · $${run.llmCostUsd.toFixed(4)}`);
+    list.append(item);
+  }
+  details.append(summary, list);
+  cell.append(details);
+}
+
+function addRow(body, entry, expanded) {
+  const row = body.insertRow();
+  const identity = row.insertCell();
+  const link = document.createElement("a");
+  link.id = "cve-" + entry.cveId;
+  link.href = "https://www.cve.org/CVERecord?id=" + encodeURIComponent(entry.cveId);
+  link.textContent = entry.cveId;
+  identity.append(link);
+  row.insertCell().textContent = entry.dateUpdated?.slice(0, 10) || "—";
+  const summary = row.insertCell();
+  summary.textContent = entry.title;
+  addDetail(summary, entry.bugClass);
+  const product = row.insertCell();
+  product.textContent = entry.vendor;
+  addDetail(product, entry.product);
+  const severity = row.insertCell();
+  severity.textContent = entry.score === null ? entry.severity : `${entry.severity} · ${entry.score}`;
+  row.insertCell().textContent = entry.attackVector || "—";
+  row.insertCell().textContent = entry.kev ? "Listed" : "—";
+  addHistory(row.insertCell(), entry, expanded);
+}
+
+let displayedEntries = "";
+function renderRows(entries) {
+  const content = JSON.stringify(entries);
+  if (content === displayedEntries) return;
+  const rows = document.getElementById("rows");
+  const expanded = new Set(Array.from(rows.querySelectorAll("details[open]"), details => details.dataset.cve));
+  const focusId = rows.contains(document.activeElement) ? document.activeElement.id : "";
+  rows.replaceChildren();
+  for (const entry of entries) addRow(rows, entry, expanded);
+  if (focusId) document.getElementById(focusId)?.focus({preventScroll: true});
+  displayedEntries = content;
+}
+
+function pageButton(id, destination, pages) {
+  const button = document.getElementById(id);
+  button.disabled = destination < 0 || destination >= pages;
+  button.onclick = () => {
+    const url = new URL(location.href);
+    url.searchParams.set("page", destination);
+    location.assign(url);
+  };
+}
+
+const sync = document.getElementById("sync");
+let syncingHere = false;
+function renderSync(status) {
+  if (!status) return;
+  const running = syncingHere || status.state === "running";
+  sync.disabled = running;
+  sync.setAttribute("aria-busy", String(running));
+  let text = "";
+  if (running) text = "Syncing upstream catalogs…";
+  else if (status.state === "failed") text = status.error;
+  else if (status.state === "succeeded") text = `Sync complete · ${status.processed.toLocaleString()} changes processed.`;
+  const message = document.getElementById("sync-status");
+  if (message.textContent !== text) message.textContent = text;
+}
+
+let catalogRequest;
+let refreshTimer;
+async function loadCatalog() {
+  clearTimeout(refreshTimer);
+  catalogRequest?.abort();
+  const controller = new AbortController();
+  catalogRequest = controller;
+  const summary = document.getElementById("summary");
+  try {
+    const {entries, count, page, pages, pageSize, syncedAt, sync} = await request("/api/cves?" + query, {signal: controller.signal});
+    renderSync(sync);
+    renderRows(entries);
+    const text = count
+      ? `${count.toLocaleString()} CVEs · ${page * pageSize + 1}–${page * pageSize + entries.length}`
+      : "No matching CVEs.";
+    if (summary.textContent !== text) summary.textContent = text;
+    document.getElementById("synced").textContent = `Last sync ${syncedAt} UTC`;
+    document.getElementById("page").textContent = pages ? `${page + 1} / ${pages}` : "";
+    pageButton("prev", page - 1, pages);
+    pageButton("next", page + 1, pages);
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    if (summary.textContent !== error.message) summary.textContent = error.message;
+    renderSync(error.sync);
+  }
+  refreshTimer = setTimeout(loadCatalog, 5000);
+}
+
+sync.onclick = async () => {
+  syncingHere = true;
+  renderSync({state: "running"});
+  try {
+    const result = await request("/api/sync", {method: "POST"});
+    syncingHere = false;
+    renderSync(result.sync);
+    await loadCatalog();
+  } catch (error) {
+    syncingHere = false;
+    renderSync(error.sync || {state: "failed", error: error.message});
+  }
+};
+
+window.addEventListener("popstate", loadFromUrl);
+loadFromUrl();

@@ -8,6 +8,7 @@ dependencies = []
 
 [project.scripts]
 "xbench.sync" = "xbench.sync:sync"
+"xbench.web" = "web.server:main"
 
 [build-system]
 requires = ["uv_build>=0.8.0,<0.10"]
@@ -15,6 +16,9 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-root = ""
+module-name = ["xbench", "web"]
+source-exclude = ["/web/cves.sqlite3*"]
+wheel-exclude = ["/web/cves.sqlite3*"]
 
 [dependency-groups]
 dev = [

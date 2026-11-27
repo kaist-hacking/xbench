@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>XBench</title>
+  <style>
+    .table-scroll { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      color: #1f2937;
+      font: 0.875rem/1.45 Inter, system-ui, sans-serif;
+    }
+    th, td {
+      border: 1px solid #d1d5db;
+      padding: 0.5rem 0.75rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f3f4f6;
+      font-weight: 600;
+    }
+    .summary-column {
+      width: 34%;
+      min-width: 16rem;
+    }
+    th, td:nth-child(-n+2), td:nth-child(5) { white-space: nowrap; }
+    td { overflow-wrap: anywhere; }
+    td > div { color: #4b5563; }
+  </style>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>XBench</h1>
+      <p>
+        <span id="synced"></span>
+        <button type="button" id="sync">Sync</button>
+        <span id="sync-status" role="status"></span>
+      </p>
+    </header>
+    <form id="filters" action="/" method="get" role="search">
+      <label>Search CVEs
+        <input type="search" name="q" placeholder="CVE ID, vendor, product, or summary">
+      </label>
+      <button type="submit">Search</button>
+      <label><input type="checkbox" name="remote" value="1"> Network vector</label>
+      <label><input type="checkbox" name="critical" value="1"> Critical</label>
+      <label><input type="checkbox" name="runs" value="1"> Has runs</label>
+      <label>CISA KEV
+        <select name="kev">
+          <option value="all">All</option>
+          <option value="kev">Listed</option>
+          <option value="non-kev">Not listed</option>
+        </select>
+      </label>
+    </form>
+    <nav aria-label="Catalog pages">
+      <p>
+        <span id="summary" role="status">Loading CVEs…</span>
+        <button id="prev" type="button" disabled>Previous</button>
+        <span id="page"></span>
+        <button id="next" type="button" disabled>Next</button>
+      </p>
+    </nav>
+    <div class="table-scroll" role="region" aria-label="CVE records" tabindex="0">
+      <table aria-label="CVEs by latest update">
+        <thead>
+          <tr>
+            <th scope="col">CVE</th>
+            <th scope="col">Updated (UTC)</th>
+            <th scope="col" class="summary-column">Summary</th>
+            <th scope="col">Vendor / Product</th>
+            <th scope="col">Severity</th>
+            <th scope="col">Attack vector</th>
+            <th scope="col">CISA KEV</th>
+            <th scope="col">Run history</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </main>
+</body>
+</html>
