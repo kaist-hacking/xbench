@@ -41,6 +41,29 @@ def check_environment(work_dir: Path):
     # NOTE: criticize setup-environment?
     subprocess.run(["docker", "build", "."], cwd=work_dir / "environment", check=True)
 
+def reproduce(work_dir: Path, agent: Agent):
+    prompt = f"""For CVE {cve_id_from_work_dir(work_dir)}, make a reproducer to reproduce the vulnerability.
+
+Directory structure:
+- info.md: information about the vulnerability
+- environment/: Environment setup files (Dockerfile)
+
+Create reproducer/reproduce.sh to reproduce the vulnerability.
+reproducer/ should be a self-contained directory that can be executed to reproduce the vulnerability.
+
+The reproducer should be considered as a valid threat model for the vulnerability.
+The reproducer should reproduce the vulnerability at effect as a CVE description would.
+
+If there is a public PoC (refer to info.md), use it to verify the reproducer.
+If there is no public PoC, make a reproducer to reproduce the vulnerability.
+
+Build the environment and run the reproducer. Validate the reproducer by running the reproducer and checking the output.
+Save the PASS/FAIL result in reproducer/result.txt. Only write PASS or FAIL. Write the reason in reproducer/reason.txt.
+"""
+    assert (work_dir / "environment").exists(), f"environment not found in {work_dir}"
+    assert not (work_dir / "reproducer").exists(), f"reproducer already exists in {work_dir}"
+    run_agent(work_dir, prompt, agent, name=f"{agent.value}-reproduce", timeout=1200)
+    return work_dir / "reproducer"
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -49,4 +72,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     # print(collect(args.work_dir, Agent(args.agent)))
     # setup_environment(args.work_dir, Agent(args.agent))
-    check_environment(args.work_dir)
+    # check_environment(args.work_dir)
+    reproduce(args.work_dir, Agent(args.agent))
