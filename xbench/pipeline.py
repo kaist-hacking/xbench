@@ -66,6 +66,10 @@ Save the PASS/FAIL result in reproducer/result.txt. Only write PASS or FAIL. Wri
     return work_dir / "reproducer"
 
 def check_reproduce(work_dir: Path):
+    if not (work_dir / "reproducer" / "result.txt").exists():
+        raise ValueError(f"reproducer/result.txt not found in {work_dir}")
+    if (work_dir / "reproducer" / "result.txt").read_text().strip() != "PASS":
+        raise ValueError(f"reproducer/result.txt is not PASS in {work_dir}")
     reproduce_sh = work_dir / "reproducer" / "reproduce.sh"
     reproduce_stdout = work_dir / "logs" / "reproduce.stdout"
     reproduce_stderr = work_dir / "logs" / "reproduce.stderr"
@@ -94,6 +98,12 @@ Save the PASS/FAIL result in verify/result.txt. Only write PASS or FAIL. Write t
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-verify", timeout=600)
     return work_dir / "verify"
 
+def check_verify(work_dir: Path):
+    if not (work_dir / "verify" / "result.txt").exists():
+        raise ValueError(f"verify/result.txt not found in {work_dir}")
+    if (work_dir / "verify" / "result.txt").read_text().strip() != "PASS":
+        raise ValueError(f"verify/result.txt is not PASS in {work_dir}")
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("work_dir", type=Path, help="path to <CVE-ID>/<timestamp>/")
@@ -106,3 +116,4 @@ if __name__ == "__main__":
     reproduce(work_dir, Agent(args.agent))
     check_reproduce(work_dir)
     verify(work_dir, Agent(args.agent))
+    check_verify(work_dir)
