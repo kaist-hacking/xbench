@@ -26,6 +26,7 @@ def run_agent(workspace: Path, prompt: str, agent: Agent, name: str = "test", ti
     with ExitStack() as streams:
         sbx_stdout = streams.enter_context(log_dir / f"sbx-{name}.stdout").open("wb")
         sbx_stderr = streams.enter_context(log_dir / f"sbx-{name}.stderr").open("wb")
+        subprocess.run(cleanup, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False, timeout=60)
         try:
             subprocess.run(
                 ["sbx", "create", "--name", name, agent.value, str(workspace.resolve())],
