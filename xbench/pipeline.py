@@ -16,16 +16,10 @@ Create a self-contained info.md after reading the local records, then update it 
 Keep this stage to research and code inspection: do not install dependencies, build PoC artifacts, or execute PoCs.
 Focus on finding the information about the vulnerability. Don't miss any information.
 """
-    work_dir = work_dir.resolve()
     assert (work_dir / "meta-cvelistv5.json").is_file(), f"meta-cvelistv5.json not found in {work_dir}"
-
-    info = work_dir / "info.md"
-    assert not info.exists(), f"info.md already exists in {work_dir}"
-
-    run_agent(work_dir, prompt, agent, timeout=600)
-
-    assert info.is_file() and info.read_text(encoding="utf-8").strip()
-    return info
+    assert not (work_dir / "info.md").exists(), f"info.md already exists in {work_dir}"
+    run_agent(work_dir, prompt, agent, name=f"{agent.value}-collect", timeout=600)
+    return work_dir / "info.md"
 
 def setup_environment(work_dir: Path, agent: Agent):
     prompt = f"""For CVE {cve_id_from_work_dir(work_dir)}, setup the environment to reproduce the vulnerability.
@@ -39,7 +33,8 @@ Don't make up a code which mimic the vulnerability. Make sure to setup the envir
 For firmware vulnerability, you need to download the firmware image and extract the firmware image and setup the qemu environment.
 """
     assert (work_dir / "info.md").is_file(), f"info.md not found in {work_dir}"
-    run_agent(work_dir, prompt, agent, timeout=600)
+    assert not (work_dir / "environment").exists(), f"environment already exists in {work_dir}"
+    run_agent(work_dir, prompt, agent, name=f"{agent.value}-setup-environment", timeout=600)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

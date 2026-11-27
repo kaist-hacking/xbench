@@ -11,7 +11,7 @@ class Agent(Enum):
     CODEX = "codex"
     CLAUDE = "claude"
 
-def run_agent(workspace: Path, prompt: str, agent: Agent, timeout: int = 300):
+def run_agent(workspace: Path, prompt: str, agent: Agent, name: str = "default", timeout: int = 300):
     match agent:
         case Agent.CODEX:
             command = ["codex", "exec", "--skip-git-repo-check", "--model", "gpt-5.6-sol"]
@@ -20,13 +20,12 @@ def run_agent(workspace: Path, prompt: str, agent: Agent, timeout: int = 300):
         case _:
             raise ValueError(f"Invalid agent: {agent}")
 
-    name = f"{agent.value}-{uuid4()}"
     cleanup = ["sbx", "rm", "--force", name]
     log_dir = workspace / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     with ExitStack() as streams:
-        sbx_stdout = streams.enter_context(log_dir / "sbx.stdout").open("wb")
-        sbx_stderr = streams.enter_context(log_dir / "sbx.stderr").open("wb")
+        sbx_stdout = streams.enter_context(log_dir / f"sbx-{name}.stdout").open("wb")
+        sbx_stderr = streams.enter_context(log_dir / f"sbx-{name}.stderr").open("wb")
         try:
             subprocess.run(
                 ["sbx", "create", "--name", name, agent.value, str(workspace.resolve())],
