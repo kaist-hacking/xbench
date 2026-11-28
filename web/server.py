@@ -8,7 +8,6 @@ import subprocess
 import sys
 import tempfile
 from contextlib import closing
-from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock, Thread
@@ -98,11 +97,6 @@ def read_page(database: Path, query: str, work: Path = WORK,
             entry["runs"] = []
             entry["runsError"] = "History unavailable"
         entry["run"] = (run_status or {}).get(entry["cveId"], {"state": "idle", "error": None})
-        if entry["run"]["state"] == "running":
-            # Work directories are named with prepare's local timestamp, so later names belong to this run.
-            for run in entry["runs"]:
-                if run["state"] is None and run["id"] >= entry["run"]["startedAt"]:
-                    run.update(state="running", stateScope="run")
     return {**state, "entries": entries, "count": count, "page": page, "pages": pages, "pageSize": PAGE_SIZE}
 
 
@@ -125,8 +119,7 @@ class DashboardServer(ThreadingHTTPServer):
                 return current, False
             if not record_path(cve_id).is_file():
                 raise FileNotFoundError(f"{cve_id} is not in the local cvelistV5 checkout. Run Sync first.")
-            status = {"state": "running", "error": None, "agent": agent.value,
-                      "startedAt": datetime.now().strftime("%Y%m%d_%H%M%S")}
+            status = {"state": "running", "error": None, "agent": agent.value}
             self.run_status[cve_id] = status
             try:
                 Thread(target=self._run_pipeline, args=(cve_id, agent), daemon=True).start()

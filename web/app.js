@@ -44,7 +44,7 @@ function runState(run) {
   const states = {completed: "Completed", failed: "Failed", running: "Running"};
   const state = states[run.state];
   if (!state) return "Outcome unreported";
-  return run.stateScope === "stage" ? `Stage ${state.toLowerCase()}` : state;
+  return run.stage ? `${state} · ${run.stage}` : state;
 }
 
 function addHistory(cell, entry, expanded) {

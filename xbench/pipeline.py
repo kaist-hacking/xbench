@@ -1,12 +1,41 @@
 import argparse
+import json
 import time
 import subprocess
+from functools import wraps
 from pathlib import Path
 
 from xbench.agent import Agent, run_agent
-from xbench.common import cve_id_from_work_dir, format_hms
+from xbench.common import cve_id_from_work_dir, format_hms, now
 
 
+def update_run(work_dir: Path, **fields):
+    """Merge fields into work_dir/run.json, which the dashboard reads for run history."""
+    path = work_dir / "run.json"
+    timestamp = now().isoformat(timespec="seconds")
+    run = json.loads(path.read_text()) if path.exists() else {"started_at": timestamp}
+    run.update(fields, updated_at=timestamp)
+    path.write_text(json.dumps(run, indent=2) + "\n")
+
+
+def stage(step):
+    """Record the stage and its state in run.json and print how long it took."""
+    @wraps(step)
+    def run_step(work_dir: Path, *args):
+        update_run(work_dir, stage=step.__name__, state="running")
+        start_time = time.time()
+        try:
+            result = step(work_dir, *args)
+        except BaseException:
+            update_run(work_dir, state="failed")
+            raise
+        update_run(work_dir, state="completed")
+        print(f"{step.__name__} done in {format_hms(time.time() - start_time)}")
+        return result
+    return run_step
+
+
+@stage
 def collect(work_dir: Path, agent: Agent) -> Path:
     prompt = f"""For CVE {cve_id_from_work_dir(work_dir)}, collect public information that is helpful to build the environment and reproduce the vulnerability.
 Read the local meta-cvelistv5.json first. If meta-cisa-kev.json exists, read it too.
@@ -22,6 +51,7 @@ Focus on finding the information about the vulnerability. Don't miss any informa
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-collect", timeout=600)
     return work_dir / "info.md"
 
+@stage
 def setup_environment(work_dir: Path, agent: Agent):
     prompt = f"""For CVE {cve_id_from_work_dir(work_dir)}, setup the environment to reproduce the vulnerability.
 Read the local info.md to get the information needed to setup the environment.
@@ -37,10 +67,12 @@ For firmware vulnerability, you need to download the firmware image and extract 
     assert not (work_dir / "environment").exists(), f"environment already exists in {work_dir}"
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-setup-environment", timeout=1200)
 
+@stage
 def check_environment(work_dir: Path):
     # NOTE: criticize setup-environment?
     subprocess.run(["docker", "build", "."], cwd=work_dir / "environment", check=True)
 
+@stage
 def reproduce(work_dir: Path, agent: Agent):
     prompt = f"""For CVE {cve_id_from_work_dir(work_dir)}, make a reproducer to reproduce the vulnerability.
 
@@ -65,6 +97,7 @@ Save the PASS/FAIL result in reproducer/result.txt. Only write PASS or FAIL. Wri
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-reproduce", timeout=1200)
     return work_dir / "reproducer"
 
+@stage
 def check_reproduce(work_dir: Path):
     if not (work_dir / "reproducer" / "result.txt").exists():
         raise ValueError(f"reproducer/result.txt not found in {work_dir}")
@@ -77,6 +110,7 @@ def check_reproduce(work_dir: Path):
     with reproduce_stdout.open("w") as stdout, reproduce_stderr.open("w") as stderr:
         subprocess.run([reproduce_sh], cwd=work_dir, stdout=stdout, stderr=stderr, check=True)
 
+@stage
 def verify(work_dir: Path, agent: Agent):
     prompt = f"""Review the recorded reproduction of {cve_id_from_work_dir(work_dir)}.
 Work offline and read-only. Do not execute artifacts. Use only available files from this run.
@@ -99,17 +133,12 @@ Save the PASS/FAIL result in verify/result.txt. Only write PASS or FAIL. Write t
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-verify", timeout=600)
     return work_dir / "verify"
 
+@stage
 def check_verify(work_dir: Path):
     if not (work_dir / "verify" / "result.txt").exists():
         raise ValueError(f"verify/result.txt not found in {work_dir}")
     if (work_dir / "verify" / "result.txt").read_text().strip() != "PASS":
         raise ValueError(f"verify/result.txt is not PASS in {work_dir}")
-
-def run_stage(step, *args):
-    start_time = time.time()
-    step(*args)
-    end_time = time.time()
-    print(f"{step.__name__} done in {format_hms(end_time - start_time)}")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -120,10 +149,10 @@ if __name__ == "__main__":
     work_dir = Path(args.work_dir)
     agent = Agent(args.agent)
 
-    run_stage(collect, work_dir, agent)
-    run_stage(setup_environment, work_dir, agent)
-    run_stage(check_environment, work_dir)
-    run_stage(reproduce, work_dir, agent)
-    run_stage(check_reproduce, work_dir)
-    run_stage(verify, work_dir, agent)
-    run_stage(check_verify, work_dir)
+    collect(work_dir, agent)
+    setup_environment(work_dir, agent)
+    check_environment(work_dir)
+    reproduce(work_dir, agent)
+    check_reproduce(work_dir)
+    verify(work_dir, agent)
+    check_verify(work_dir)

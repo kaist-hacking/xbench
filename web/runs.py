@@ -105,11 +105,9 @@ def _batch_reports(path: Path, mtime_ns: int, size: int) -> dict[tuple[str, Path
     return reports
 
 
-def _run_report(directory: Path, cve_id: str) -> dict:
+def _run_report(directory: Path) -> dict:
     report = _read_json(directory / "run.json", 64 * 1024)
-    if isinstance(report, dict) and report.get("cve_id") == cve_id:
-        return report
-    return {}
+    return report if isinstance(report, dict) else {}
 
 
 def _elapsed_seconds(report: dict) -> int | None:
@@ -123,7 +121,7 @@ def _elapsed_seconds(report: dict) -> int | None:
 
 
 def _run_summary(run_id: str, directory: Path, cve_id: str, batch_report: dict) -> dict:
-    report = _run_report(directory, cve_id)
+    report = _run_report(directory)
     outcome = batch_report or report
     state = outcome.get("state")
     agents = set()
@@ -150,7 +148,7 @@ def _run_summary(run_id: str, directory: Path, cve_id: str, batch_report: dict) 
     return {
         "id": run_id,
         "state": state if state in ("running", "completed", "failed") else None,
-        "stateScope": "stage" if outcome.get("stage") else "run",
+        "stage": outcome.get("stage") if isinstance(outcome.get("stage"), str) else None,
         "agent": ", ".join(sorted(agents)) or None,
         "elapsedSeconds": _elapsed_seconds(outcome),
         "callsSucceeded": sum(not failed for failed, _, _ in results),
