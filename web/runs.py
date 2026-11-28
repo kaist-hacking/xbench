@@ -8,6 +8,7 @@ import stat
 from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple
 
 from xbench.common import elapsed_seconds, open_regular_file, parse_run_report
 
@@ -61,10 +62,27 @@ def _number(value: object) -> float | None:
     return amount if math.isfinite(amount) and amount >= 0 else None
 
 
+class _CallResult(NamedTuple):
+    failed: bool
+    duration_ms: float | None
+    cost_usd: float | None
+    failure_reason: str | None
+
+
+def _error_line(message: object) -> str | None:
+    if not isinstance(message, str) or not message.strip():
+        return None
+    line = message.strip().splitlines()[0]
+    visible = "".join(
+        char if char.isprintable() else " " for char in line[:512]
+    ).strip()
+    if len(line) > 512 and visible:
+        return visible + "…"
+    return visible or None
+
+
 @lru_cache(maxsize=512)
-def _call_result(
-    path: Path, mtime_ns: int, size: int
-) -> tuple[bool, float | None, float | None] | None:
+def _call_result(path: Path, mtime_ns: int, size: int) -> _CallResult | None:
     # Size and modification time invalidate results when a writer appends to the log.
     for line in reversed(_read_bytes(path, 256 * 1024, tail=True).splitlines()):
         if not line.lstrip().startswith(b"{"):
@@ -78,10 +96,11 @@ def _call_result(
             and event.get("type") == "result"
             and isinstance(event.get("is_error"), bool)
         ):
-            return (
+            return _CallResult(
                 event["is_error"],
                 _number(event.get("duration_ms")),
                 _number(event.get("total_cost_usd")),
+                _error_line(event.get("result")) if event["is_error"] else None,
             )
     return None
 
@@ -99,10 +118,14 @@ def _elapsed_seconds(report: dict) -> int | None:
 def _run_summary(run_id: str, directory: Path) -> dict:
     report = parse_run_report(_read_bytes(directory / "run.json", 64 * 1024))
     state = report.get("state")
-    agents = set()
-    if report.get("agent") in ("codex", "claude"):
-        agents.add(report["agent"])
+    stage = report.get("stage") if isinstance(report.get("stage"), str) else None
+    failed_stage = stage.replace("_", "-") if stage and state == "failed" else None
+    recorded_agent = report.get("agent")
+    if recorded_agent not in ("codex", "claude"):
+        recorded_agent = None
+    agents = {recorded_agent} if recorded_agent else set()
     results = []
+    stage_reasons = []
     logs = directory / "logs"
     if not logs.is_symlink() and logs.is_dir():
         for log in logs.glob("sbx*.stdout"):
@@ -112,24 +135,31 @@ def _run_summary(run_id: str, directory: Path) -> dict:
                 continue
             if not stat.S_ISREG(info.st_mode):
                 continue
-            name = re.match(r"sbx-(codex|claude)-", log.name)
+            name = re.fullmatch(r"sbx-(codex|claude)-(.+)\.stdout", log.name)
             if name:
                 agents.add(name[1])
             result = _call_result(log, info.st_mtime_ns, info.st_size)
             if result is not None:
                 results.append(result)
-    durations = [duration for _, duration, _ in results if duration is not None]
-    costs = [cost for _, _, cost in results if cost is not None]
+            if (
+                name
+                and name[2] == failed_stage
+                and (not recorded_agent or name[1] == recorded_agent)
+            ):
+                stage_reasons.append(result.failure_reason if result else None)
+    durations = [call.duration_ms for call in results if call.duration_ms is not None]
+    costs = [call.cost_usd for call in results if call.cost_usd is not None]
     return {
         "id": run_id,
         "state": state
         if state in ("running", "completed", "failed", "timeout")
         else None,
-        "stage": report.get("stage") if isinstance(report.get("stage"), str) else None,
+        "stage": stage,
+        "failureReason": stage_reasons[0] if len(stage_reasons) == 1 else None,
         "agent": ", ".join(sorted(agents)) or None,
         "elapsedSeconds": _elapsed_seconds(report),
-        "callsSucceeded": sum(not failed for failed, _, _ in results),
-        "callsFailed": sum(failed for failed, _, _ in results),
+        "callsSucceeded": sum(not call.failed for call in results),
+        "callsFailed": sum(call.failed for call in results),
         "callSeconds": _number(sum(durations) / 1000) if durations else None,
         "llmCostUsd": _number(sum(costs)) if costs else None,
     }

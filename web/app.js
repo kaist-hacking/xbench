@@ -47,6 +47,17 @@ function runState(run) {
   return run.stage ? `${state} · ${run.stage}` : state;
 }
 
+const unreportedCause = "원인 미기록";
+
+function shortFailureReason(run) {
+  const reason = run.failureReason || unreportedCause;
+  if (run.agent === "claude" && reason === "Failed to authenticate: OAuth session expired and could not be refreshed") {
+    return "Claude OAuth session expired";
+  }
+  const chars = Array.from(reason);
+  return chars.length > 80 ? chars.slice(0, 79).join("").trimEnd() + "…" : reason;
+}
+
 function addHistory(cell, entry, expanded) {
   if (!entry.runs?.length) {
     cell.textContent = entry.runsError || "—";
@@ -58,11 +69,14 @@ function addHistory(cell, entry, expanded) {
   const summary = document.createElement("summary");
   summary.id = "history-" + entry.cveId;
   const count = entry.runs.length;
-  summary.textContent = `${count} ${count === 1 ? "run" : "runs"} · ${runState(entry.runs[0])}`;
+  const latest = entry.runs[0];
+  summary.textContent = `${count} ${count === 1 ? "run" : "runs"} · ${runState(latest)}`;
+  if (latest.state === "failed") summary.textContent += ` · ${shortFailureReason(latest)}`;
   const list = document.createElement("ul");
   for (const run of entry.runs) {
     const item = document.createElement("li");
     item.textContent = `${run.id} · ${runState(run)}`;
+    if (run.state === "failed") addDetail(item, run.failureReason || unreportedCause);
     addDetail(item, run.agent);
     if (run.elapsedSeconds !== null) addDetail(item, `Recorded duration · ${run.elapsedSeconds} s`);
     if (run.callsSucceeded || run.callsFailed) {
