@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import stat
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -10,6 +11,15 @@ from typing import BinaryIO
 ROOT = Path(__file__).resolve().parents[1]
 CVELIST = ROOT / ".repo" / "cvelistV5" / "cves"
 CISA_KEV = ROOT / ".repo" / "kev-data" / "known_exploited_vulnerabilities.json"
+
+
+def record_path(cve_id: str) -> Path:
+    match = re.fullmatch(r"CVE-([0-9]{4})-([0-9]{4,})", cve_id)
+    if match is None:
+        raise ValueError(f"CVE ID must have the form CVE-YYYY-NNNN: {cve_id}")
+    year, number = match.group(1), match.group(2)
+    bucket = f"{int(number) // 1000}xxx"
+    return CVELIST / year / bucket / f"{cve_id}.json"
 
 
 def cve_id_from_work_dir(work_dir: Path) -> str:

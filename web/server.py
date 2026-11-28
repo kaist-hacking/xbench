@@ -16,8 +16,7 @@ from time import monotonic
 from urllib.parse import parse_qsl
 
 from xbench.agent import Agent
-from xbench.common import ROOT
-from xbench.prepare import record_path
+from xbench.common import ROOT, record_path
 from xbench.sync import sync as fetch_sources
 
 from .build_cve_db import CVE_DB_PATH, build_cve_db

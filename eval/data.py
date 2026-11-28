@@ -5,8 +5,7 @@ from datetime import date
 from typing import Any
 
 from web.build_cve_db import _cvss_fields
-from xbench.common import CVELIST, parse_utc_timestamp
-from xbench.prepare import record_path
+from xbench.common import CVELIST, parse_utc_timestamp, record_path
 
 OPENAI_GPT_6_2_SOL_CUTOFF = date(2026, 6, 1)
 OPENAI_GPT_5_6_SOL_CUTOFF = date(2026, 2, 16)

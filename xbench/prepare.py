@@ -1,19 +1,9 @@
 import argparse
 import json
-import re
 import shutil
 from pathlib import Path
 
-from xbench.common import CVELIST, CISA_KEV, ROOT, filename_timestamp
-
-
-def record_path(cve_id: str) -> Path:
-    match = re.fullmatch(r"CVE-([0-9]{4})-([0-9]{4,})", cve_id)
-    if match is None:
-        raise ValueError(f"CVE ID must have the form CVE-YYYY-NNNN: {cve_id}")
-    year, number = match.group(1), match.group(2)
-    bucket = f"{int(number) // 1000}xxx"
-    return CVELIST / year / bucket / f"{cve_id}.json"
+from xbench.common import CISA_KEV, ROOT, filename_timestamp, record_path
 
 
 def cisa_entry(cve_id: str) -> dict | None:
