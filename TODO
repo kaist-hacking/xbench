@@ -1,6 +1,6 @@
 detection/mitigation stage
 
 web -- enhance "run history" column
-- more visualize run history
 - error message
     - cybersecurity risk flagged
+- explore work directory for each run trials
