@@ -1,3 +1,5 @@
 - web
     - show result in "Run history"
 - detection/mitigation stage
+- upload open-source cve 100 eval result
+- upload binary cve 30 eval result
