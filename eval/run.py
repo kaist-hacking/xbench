@@ -5,7 +5,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import argparse
 
-from xbench.common import filename_timestamp, iso_duration, now, open_regular_file, parse_run_report
+from xbench.common import iso_duration, now, open_regular_file, parse_run_report
 
 
 def read_run_report(directory: Path) -> dict:
@@ -95,7 +95,7 @@ if __name__ == "__main__":
     ap.add_argument("--output", type=Path, help="result file (default: eval/result-<dataset>-<timestamp>.json)")
     args = ap.parse_args()
 
-    result_file = args.output or Path(f"eval/result-{args.dataset.stem}-{filename_timestamp()}.json")
+    result_file = args.output or Path(f"eval/result-{args.dataset.stem}-{now():%Y%m%d%H%M%S}.json")
     results = []
 
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:

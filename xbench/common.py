@@ -49,11 +49,6 @@ def now() -> datetime:
     return datetime.now().astimezone()
 
 
-def filename_timestamp(separator: str = "") -> str:
-    instant = now()
-    return f"{instant:%Y%m%d}{separator}{instant:%H%M%S}"
-
-
 def parse_utc_timestamp(value: str) -> datetime:
     """Read an ISO timestamp, treating a missing offset as UTC."""
     instant = datetime.fromisoformat(value)

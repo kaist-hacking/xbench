@@ -3,7 +3,7 @@ import json
 import shutil
 from pathlib import Path
 
-from xbench.common import CISA_KEV, ROOT, filename_timestamp, record_path
+from xbench.common import CISA_KEV, ROOT, now, record_path
 
 
 def cisa_entry(cve_id: str) -> dict | None:
@@ -16,7 +16,7 @@ def cisa_entry(cve_id: str) -> dict | None:
 
 
 def prepare(cve_id: str) -> Path:
-    work_dir = ROOT / "work" / cve_id / filename_timestamp("_")
+    work_dir = ROOT / "work" / cve_id / f"{now():%Y%m%d_%H%M%S}"
     work_dir.mkdir(parents=True, exist_ok=True)
     record = record_path(cve_id)
     if not record.is_file():

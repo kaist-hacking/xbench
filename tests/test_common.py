@@ -1,18 +1,9 @@
-from datetime import UTC, datetime
-
-from xbench.common import elapsed_seconds, filename_timestamp, format_hms, parse_utc_timestamp
+from xbench.common import elapsed_seconds, format_hms, parse_utc_timestamp
 
 
 def test_format_hms():
     assert format_hms(0.9) == "00:00:00"
     assert format_hms(90_061.9) == "25:01:01"
-
-
-def test_filename_timestamp(monkeypatch):
-    instant = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
-    monkeypatch.setattr("xbench.common.now", lambda: instant)
-    assert filename_timestamp() == "20260102030405"
-    assert filename_timestamp("_") == "20260102_030405"
 
 
 def test_parse_utc_timestamp():
