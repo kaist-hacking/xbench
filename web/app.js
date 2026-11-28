@@ -144,7 +144,8 @@ async function startRun(cveId) {
       body: JSON.stringify({agent: agentSelect.value}),
     });
   } catch (error) {
-    runErrors.set(cveId, error.message);
+    runErrors.set(cveId, error.message === "Not found"
+      ? "Run API not found. Restart the dashboard server and refresh this page." : error.message);
   }
   runRequests.delete(cveId);
   await loadCatalog();
