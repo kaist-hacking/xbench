@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 import re
 import sqlite3
 import subprocess
@@ -164,23 +165,13 @@ class DashboardServer(ThreadingHTTPServer):
         status = {"agent": agent.value, "state": "failed", "error": "Pipeline crashed. Check the server log."}
         try:
             with tempfile.TemporaryDirectory(prefix="xbench-web-") as tmp:
-                dataset, output = Path(tmp) / "dataset.json", Path(tmp) / "result.json"
+                dataset = Path(tmp) / "dataset.json"
                 dataset.write_text(json.dumps([{"cve_id": cve_id}]))
                 subprocess.run(
-                    [sys.executable, "eval/run.py", str(dataset), "--jobs", "1", "--agent", agent.value, "--output", str(output)],
-                    cwd=ROOT, stdin=subprocess.DEVNULL, check=False,
+                    [sys.executable, "eval/run.py", str(dataset), "--jobs", "1", "--agent", agent.value, "--output", os.devnull],
+                    cwd=ROOT, stdin=subprocess.DEVNULL, check=True,
                 )
-                [result] = json.loads(output.read_text())
-            if result.get("work_dir"):
-                status["workDir"] = Path(result["work_dir"]).name
-            if result["status"] == "completed":
-                status |= {"state": "succeeded", "error": None}
-            elif result["status"] == "timeout":
-                status |= {"state": "timeout", "error": f"{result.get('stage') or 'Pipeline'} timed out."}
-            else:
-                error = result.get("error") or {}
-                tail = str(error.get("message", "")).strip().splitlines()[-1:] or ["no details"]
-                status["error"] = f"Pipeline failed: {tail[0][:300]}"
+            status = {"agent": agent.value, "state": "idle", "error": None}
         except Exception:
             logging.exception("Pipeline for %s failed", cve_id)
         finally:

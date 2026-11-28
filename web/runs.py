@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
 
-from xbench.common import elapsed_seconds, read_bytes, read_json
+from xbench.common import elapsed_seconds, read_bytes
 from xbench.pipeline import read_run_report
 
 from .build_cve_db import CVE_ID
@@ -23,8 +23,11 @@ def _run_dirs(work: Path, cve_id: str) -> Iterator[tuple[str, Path]]:
     for run in case.iterdir():
         if run.is_symlink() or not run.is_dir():
             continue
+        report = run / "run.json"
         nested = run / cve_id
-        if not nested.is_symlink() and nested.is_dir():
+        if not report.is_symlink() and report.is_file():
+            yield run.name, run
+        elif not nested.is_symlink() and nested.is_dir():
             yield run.name, nested
         elif RUN_TIME.fullmatch(run.name):
             yield run.name, run
@@ -61,28 +64,6 @@ def _call_result(path: Path, mtime_ns: int, size: int) -> tuple[bool, float | No
     return None
 
 
-@lru_cache(maxsize=1)
-def _batch_reports(path: Path, mtime_ns: int, size: int) -> dict[tuple[str, Path], dict]:
-    # shortcut: Read up to 16 MiB per batch, use streaming if result files grow larger.
-    rows = read_json(path, 16 * 1024 * 1024)
-    if not isinstance(rows, list):
-        return {}
-    reports = {}
-    for row in rows:
-        if not isinstance(row, dict) or row.get("status") not in ("completed", "error", "timeout"):
-            continue
-        cve_id, directory = row.get("cve_id"), row.get("work_dir")
-        if not isinstance(cve_id, str) or not isinstance(directory, str) or not directory:
-            continue
-        reports[cve_id, path.parent / directory] = {
-            "state": "failed" if row["status"] == "error" else row["status"],
-            "stage": row.get("stage"),
-            "started_at": row.get("started_at"),
-            "updated_at": row.get("finished_at"),
-        }
-    return reports
-
-
 def _elapsed_seconds(report: dict) -> int | None:
     if report.get("state") not in ("completed", "failed", "timeout"):
         return None
@@ -93,12 +74,9 @@ def _elapsed_seconds(report: dict) -> int | None:
         return None
 
 
-def _run_summary(run_id: str, directory: Path, cve_id: str, batch_report: dict) -> dict:
+def _run_summary(run_id: str, directory: Path) -> dict:
     report = read_run_report(directory)
-    outcome = batch_report or report
-    if batch_report.get("state") == "failed" and report.get("state") == "timeout":
-        outcome = {**batch_report, "state": "timeout", "stage": report.get("stage")}
-    state = outcome.get("state")
+    state = report.get("state")
     agents = set()
     if report.get("agent") in ("codex", "claude"):
         agents.add(report["agent"])
@@ -123,9 +101,9 @@ def _run_summary(run_id: str, directory: Path, cve_id: str, batch_report: dict) 
     return {
         "id": run_id,
         "state": state if state in ("running", "completed", "failed", "timeout") else None,
-        "stage": outcome.get("stage") if isinstance(outcome.get("stage"), str) else None,
+        "stage": report.get("stage") if isinstance(report.get("stage"), str) else None,
         "agent": ", ".join(sorted(agents)) or None,
-        "elapsedSeconds": _elapsed_seconds(outcome),
+        "elapsedSeconds": _elapsed_seconds(report),
         "callsSucceeded": sum(not failed for failed, _, _ in results),
         "callsFailed": sum(failed for failed, _, _ in results),
         "callSeconds": _number(sum(durations) / 1000) if durations else None,
@@ -140,15 +118,4 @@ def read_runs(work: Path, cve_id: str) -> list[dict]:
         return (timestamp[1], timestamp[2] or "", run_id) if timestamp else ("", "", run_id)
 
     runs = sorted(_run_dirs(work, cve_id), key=newest_first, reverse=True)
-    if not runs:
-        return []
-    path = work.absolute().parent / "results.json"
-    try:
-        info = path.lstat()
-        reports = _batch_reports(path, info.st_mtime_ns, info.st_size)
-    except OSError:
-        reports = {}
-    return [
-        _run_summary(run_id, directory, cve_id, reports.get((cve_id, directory.absolute()), {}))
-        for run_id, directory in runs
-    ]
+    return [_run_summary(run_id, directory) for run_id, directory in runs]

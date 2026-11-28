@@ -119,9 +119,8 @@ function addRunButton(cell, entry) {
   button.onclick = () => startRun(cveId);
   cell.append(button);
   let text = "";
-  if (running) text = `${agentNames[status.agent] || "Pipeline"} running${status.workDir ? ` · ${status.workDir}` : ""}`;
+  if (running) text = `${agentNames[status.agent] || "Pipeline"} running`;
   else if (error) text = error;
-  else if (status.state === "succeeded") text = `Finished · ${status.workDir}`;
   const note = document.createElement("div");
   note.setAttribute("role", "status");
   note.textContent = text;
