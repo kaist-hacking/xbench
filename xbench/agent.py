@@ -14,7 +14,7 @@ def _register_sandbox_cleanup(stack: ExitStack, command: list[str], stdout, stde
     def run(_exc_type, original_error, _traceback):
         try:
             subprocess.run(
-                command, stdout=stdout, stderr=stderr, check=True, timeout=60
+                command, stdout=stdout, stderr=stderr, check=True,  timeout=60
             )
         except (OSError, subprocess.SubprocessError) as error:
             if original_error is None:
@@ -29,6 +29,7 @@ def run_agent(
 ):
     match agent:
         case Agent.CODEX:
+            # NOTE: Docker SBX doesn't support daybreak yet. Currently, it fails even with gpt-5.6-sol.
             command = [
                 "codex",
                 "exec",
