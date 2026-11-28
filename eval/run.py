@@ -96,7 +96,7 @@ if __name__ == "__main__":
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:
         futures = {
             executor.submit(process_cve, cve): cve["cve_id"]
-            for cve in json.loads(Path(args.dataset).read_text())[:1]
+            for cve in json.loads(Path(args.dataset).read_text())
         }
 
         for future in as_completed(futures):
