@@ -2,14 +2,14 @@
 
 import json
 import math
-import os
 import re
 import stat
 from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
 
-from xbench.common import elapsed_seconds
+from xbench.common import elapsed_seconds, read_bytes, read_json
+from xbench.pipeline import read_run_report
 
 from .build_cve_db import CVE_ID
 
@@ -36,22 +36,6 @@ def run_cve_ids(work: Path) -> list[str]:
     return [case.name for case in work.iterdir() if any(_run_dirs(work, case.name))]
 
 
-def _read_bytes(path: Path, limit: int, *, tail: bool = False) -> bytes:
-    try:
-        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-        with os.fdopen(os.open(path, flags), "rb") as stream:
-            info = os.fstat(stream.fileno())
-            if not stat.S_ISREG(info.st_mode):
-                return b""
-            if info.st_size > limit:
-                if not tail:
-                    return b""
-                stream.seek(-limit, os.SEEK_END)
-            return stream.read(limit)
-    except OSError:
-        return b""
-
-
 def _number(value: object) -> float | None:
     if type(value) not in (int, float):
         return None
@@ -65,7 +49,7 @@ def _number(value: object) -> float | None:
 @lru_cache(maxsize=512)
 def _call_result(path: Path, mtime_ns: int, size: int) -> tuple[bool, float | None, float | None] | None:
     # Size and modification time invalidate results when a writer appends to the log.
-    for line in reversed(_read_bytes(path, 256 * 1024, tail=True).splitlines()):
+    for line in reversed(read_bytes(path, 256 * 1024, tail=True).splitlines()):
         if not line.lstrip().startswith(b"{"):
             continue
         try:
@@ -77,41 +61,30 @@ def _call_result(path: Path, mtime_ns: int, size: int) -> tuple[bool, float | No
     return None
 
 
-def _read_json(path: Path, limit: int) -> object:
-    try:
-        return json.loads(_read_bytes(path, limit))
-    except (ValueError, RecursionError):
-        return None
-
-
 @lru_cache(maxsize=1)
 def _batch_reports(path: Path, mtime_ns: int, size: int) -> dict[tuple[str, Path], dict]:
     # shortcut: Read up to 16 MiB per batch, use streaming if result files grow larger.
-    rows = _read_json(path, 16 * 1024 * 1024)
+    rows = read_json(path, 16 * 1024 * 1024)
     if not isinstance(rows, list):
         return {}
     reports = {}
     for row in rows:
-        if not isinstance(row, dict) or row.get("status") not in ("completed", "error"):
+        if not isinstance(row, dict) or row.get("status") not in ("completed", "error", "timeout"):
             continue
         cve_id, directory = row.get("cve_id"), row.get("work_dir")
         if not isinstance(cve_id, str) or not isinstance(directory, str) or not directory:
             continue
         reports[cve_id, path.parent / directory] = {
-            "state": "failed" if row["status"] == "error" else "completed",
+            "state": "failed" if row["status"] == "error" else row["status"],
+            "stage": row.get("stage"),
             "started_at": row.get("started_at"),
             "updated_at": row.get("finished_at"),
         }
     return reports
 
 
-def _run_report(directory: Path) -> dict:
-    report = _read_json(directory / "run.json", 64 * 1024)
-    return report if isinstance(report, dict) else {}
-
-
 def _elapsed_seconds(report: dict) -> int | None:
-    if report.get("state") not in ("completed", "failed"):
+    if report.get("state") not in ("completed", "failed", "timeout"):
         return None
     try:
         start = report.get("run_started_at") or report["started_at"]
@@ -121,8 +94,10 @@ def _elapsed_seconds(report: dict) -> int | None:
 
 
 def _run_summary(run_id: str, directory: Path, cve_id: str, batch_report: dict) -> dict:
-    report = _run_report(directory)
+    report = read_run_report(directory)
     outcome = batch_report or report
+    if batch_report.get("state") == "failed" and report.get("state") == "timeout":
+        outcome = {**batch_report, "state": "timeout", "stage": report.get("stage")}
     state = outcome.get("state")
     agents = set()
     if report.get("agent") in ("codex", "claude"):
@@ -147,7 +122,7 @@ def _run_summary(run_id: str, directory: Path, cve_id: str, batch_report: dict) 
     costs = [cost for _, _, cost in results if cost is not None]
     return {
         "id": run_id,
-        "state": state if state in ("running", "completed", "failed") else None,
+        "state": state if state in ("running", "completed", "failed", "timeout") else None,
         "stage": outcome.get("stage") if isinstance(outcome.get("stage"), str) else None,
         "agent": ", ".join(sorted(agents)) or None,
         "elapsedSeconds": _elapsed_seconds(outcome),

@@ -1,3 +1,6 @@
+import json
+import os
+import stat
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -8,6 +11,29 @@ CISA_KEV = ROOT / ".repo" / "kev-data" / "known_exploited_vulnerabilities.json"
 
 def cve_id_from_work_dir(work_dir: Path) -> str:
     return work_dir.parent.name
+
+
+def read_bytes(path: Path, limit: int, *, tail: bool = False) -> bytes:
+    try:
+        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+        with os.fdopen(os.open(path, flags), "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                return b""
+            if info.st_size > limit:
+                if not tail:
+                    return b""
+                stream.seek(-limit, os.SEEK_END)
+            return stream.read(limit)
+    except OSError:
+        return b""
+
+
+def read_json(path: Path, limit: int) -> object:
+    try:
+        return json.loads(read_bytes(path, limit))
+    except (ValueError, RecursionError):
+        return None
 
 
 def now() -> datetime:

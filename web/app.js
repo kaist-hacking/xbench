@@ -41,7 +41,7 @@ function addDetail(cell, text) {
 }
 
 function runState(run) {
-  const states = {completed: "Completed", failed: "Failed", running: "Running"};
+  const states = {completed: "Completed", failed: "Failed", running: "Running", timeout: "Timed out"};
   const state = states[run.state];
   if (!state) return "Outcome unreported";
   return run.stage ? `${state} · ${run.stage}` : state;

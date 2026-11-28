@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import argparse
 
 from xbench.common import filename_timestamp, iso_duration, now
+from xbench.pipeline import read_run_report
 
 
 def process_cve(cve, agent="claude"):
@@ -16,6 +17,7 @@ def process_cve(cve, agent="claude"):
         **cve,
         "work_dir": None,
         "status": "error",
+        "stage": None,
         "error": None,
         "started_at": started_at.isoformat(timespec="seconds"),
         "finished_at": None,
@@ -24,6 +26,7 @@ def process_cve(cve, agent="claude"):
 
     print(f"[{cve_id}] Processing...")
 
+    work_dir = None
     try:
         output = subprocess.check_output(
             ["uv", "run", "xbench/prepare.py", cve_id],
@@ -55,7 +58,12 @@ def process_cve(cve, agent="claude"):
             "message": e.output or str(e),
             "returncode": e.returncode,
         }
-        print(f"[{cve_id}] Failed: {e}")
+        report = read_run_report(work_dir) if work_dir is not None else {}
+        if report.get("state") == "timeout":
+            result.update(status="timeout", stage=report.get("stage"))
+            print(f"[{cve_id}] {result['stage'] or 'Pipeline'} timed out")
+        else:
+            print(f"[{cve_id}] Failed: {e}")
 
     except Exception as e:
         result["error"] = {
@@ -102,9 +110,11 @@ if __name__ == "__main__":
 
     completed = sum(r["status"] == "completed" for r in results)
     errors = sum(r["status"] == "error" for r in results)
+    timeouts = sum(r["status"] == "timeout" for r in results)
 
     print(f"\nAll jobs finished.")
     print(f"Total: {len(results)}")
     print(f"Completed: {completed}")
     print(f"Errors: {errors}")
+    print(f"Timeouts: {timeouts}")
     print(f"Results saved to: {result_file}")

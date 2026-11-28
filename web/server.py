@@ -143,6 +143,8 @@ class DashboardServer(ThreadingHTTPServer):
                 status["workDir"] = Path(result["work_dir"]).name
             if result["status"] == "completed":
                 status |= {"state": "succeeded", "error": None}
+            elif result["status"] == "timeout":
+                status |= {"state": "timeout", "error": f"{result.get('stage') or 'Pipeline'} timed out."}
             else:
                 error = result.get("error") or {}
                 tail = str(error.get("message", "")).strip().splitlines()[-1:] or ["no details"]

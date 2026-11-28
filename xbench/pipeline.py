@@ -6,7 +6,12 @@ from functools import wraps
 from pathlib import Path
 
 from xbench.agent import Agent, run_agent
-from xbench.common import cve_id_from_work_dir, format_hms, now
+from xbench.common import cve_id_from_work_dir, format_hms, now, read_json
+
+
+def read_run_report(directory: Path) -> dict:
+    report = read_json(directory / "run.json", 64 * 1024)
+    return report if isinstance(report, dict) else {}
 
 
 def update_run(work_dir: Path, **fields):
@@ -23,14 +28,18 @@ def stage(step):
     @wraps(step)
     def run_step(work_dir: Path, *args):
         update_run(work_dir, stage=step.__name__, state="running")
-        start_time = time.time()
+        start_time = time.monotonic()
         try:
             result = step(work_dir, *args)
+        except (subprocess.TimeoutExpired, TimeoutError):
+            update_run(work_dir, state="timeout")
+            print(f"{step.__name__} timed out after {format_hms(time.monotonic() - start_time)}", flush=True)
+            raise
         except BaseException:
             update_run(work_dir, state="failed")
             raise
         update_run(work_dir, state="completed")
-        print(f"{step.__name__} done in {format_hms(time.time() - start_time)}")
+        print(f"{step.__name__} done in {format_hms(time.monotonic() - start_time)}")
         return result
     return run_step
 
