@@ -14,7 +14,7 @@
     }
     th, td {
       border: 1px solid #d1d5db;
-      padding: 0.5rem 0.75rem;
+      padding: 0.5rem;
       text-align: left;
       vertical-align: top;
     }
@@ -23,13 +23,25 @@
       font-weight: 600;
     }
     .summary-column {
-      width: 34%;
-      min-width: 16rem;
+      width: 28%;
+      min-width: 14rem;
     }
-    th, td:nth-child(-n+2), td:nth-child(5) { white-space: nowrap; }
-    td:last-child { min-width: 9rem; }
+    td:has(> details) {
+      width: 25%;
+      min-width: 18rem;
+    }
+    td:nth-child(-n+2), td:nth-child(5), td:nth-child(7), td button { white-space: nowrap; }
+    .wrap-heading { min-width: 5rem; }
     td { overflow-wrap: anywhere; }
-    td > div { color: #4b5563; }
+    td > [role="status"]:not(:empty) { min-width: 5.5rem; }
+    td > div, details li > div { color: #4b5563; }
+    details summary { cursor: pointer; font-weight: 600; }
+    details ul { margin: 0.5rem 0 0; padding-inline-start: 1.1rem; }
+    details li + li {
+      border-top: 1px solid #d1d5db;
+      margin-top: 0.5rem;
+      padding-top: 0.5rem;
+    }
   </style>
   <script src="/app.js" defer></script>
 </head>
@@ -82,9 +94,9 @@
             <th scope="col">CVE</th>
             <th scope="col">Updated (UTC)</th>
             <th scope="col" class="summary-column">Summary</th>
-            <th scope="col">Vendor / Product</th>
+            <th scope="col" class="wrap-heading">Vendor / Product</th>
             <th scope="col">Severity</th>
-            <th scope="col">Attack vector</th>
+            <th scope="col" class="wrap-heading">Attack vector</th>
             <th scope="col">CISA KEV</th>
             <th scope="col">Run history</th>
             <th scope="col">Run</th>
