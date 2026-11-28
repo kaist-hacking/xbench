@@ -96,18 +96,63 @@ function addRow(body, entry, expanded) {
   row.insertCell().textContent = entry.attackVector || "—";
   row.insertCell().textContent = entry.kev ? "Listed" : "—";
   addHistory(row.insertCell(), entry, expanded);
-  const run = document.createElement("button");
-  run.type = "button";
-  run.id = "run-" + entry.cveId;
-  run.textContent = "Run";
-  run.setAttribute("aria-label", `Run ${entry.cveId}`);
-  run.onclick = () => alert(0);
-  row.insertCell().append(run);
+  addRunButton(row.insertCell(), entry);
+}
+
+const agentSelect = document.getElementById("agent");
+const agentNames = {codex: "Codex", claude: "Claude"};
+const runRequests = new Set();
+const runErrors = new Map();
+
+function addRunButton(cell, entry) {
+  const {cveId} = entry;
+  const status = entry.run || {state: "idle", error: null};
+  const running = runRequests.has(cveId) || status.state === "running";
+  const error = runErrors.get(cveId) || status.error;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.id = "run-" + cveId;
+  button.textContent = running ? "Running…" : "Run";
+  button.disabled = running;
+  button.setAttribute("aria-busy", String(running));
+  button.setAttribute("aria-label", `Run pipeline for ${cveId}`);
+  button.onclick = () => startRun(cveId);
+  cell.append(button);
+  let text = "";
+  if (running) text = `${agentNames[status.agent] || "Pipeline"} running${status.workDir ? ` · ${status.workDir}` : ""}`;
+  else if (error) text = error;
+  else if (status.state === "succeeded") text = `Finished · ${status.workDir}`;
+  const note = document.createElement("div");
+  note.setAttribute("role", "status");
+  note.textContent = text;
+  cell.append(note);
+}
+
+async function startRun(cveId) {
+  if (runRequests.has(cveId)) return;
+  runRequests.add(cveId);
+  runErrors.delete(cveId);
+  const button = document.getElementById("run-" + cveId);
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Starting…";
+  }
+  try {
+    await request(`/api/run/${encodeURIComponent(cveId)}`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({agent: agentSelect.value}),
+    });
+  } catch (error) {
+    runErrors.set(cveId, error.message);
+  }
+  runRequests.delete(cveId);
+  await loadCatalog();
 }
 
 let displayedEntries = "";
 function renderRows(entries) {
-  const content = JSON.stringify(entries);
+  const content = JSON.stringify([entries, [...runRequests], [...runErrors]]);
   if (content === displayedEntries) return;
   const rows = document.getElementById("rows");
   const expanded = new Set(Array.from(rows.querySelectorAll("details[open]"), details => details.dataset.cve));

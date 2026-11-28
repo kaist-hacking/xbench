@@ -1,14 +1,21 @@
 """Serve the local CVE catalog."""
 
 import json
+import logging
+import re
 import sqlite3
+import subprocess
+import sys
+import tempfile
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Lock
+from threading import Lock, Thread
 from urllib.parse import parse_qsl
 
+from xbench.agent import Agent
 from xbench.common import ROOT
+from xbench.prepare import record_path
 from xbench.sync import sync as fetch_sources
 
 from .build_cve_db import CVE_DB_PATH, build_cve_db
@@ -58,7 +65,8 @@ def _catalog_filters(query: str, work: Path) -> tuple[int, str, dict[str, str | 
     return page, where, bindings
 
 
-def read_page(database: Path, query: str, work: Path = WORK) -> dict[str, object]:
+def read_page(database: Path, query: str, work: Path = WORK,
+              run_status: dict[str, dict] | None = None) -> dict[str, object]:
     page, where, bindings = _catalog_filters(query, work)
     uri = database.resolve().as_uri() + "?mode=ro"
     # One transaction keeps the count and page consistent if the catalog is rebuilt mid-request.
@@ -88,6 +96,7 @@ def read_page(database: Path, query: str, work: Path = WORK) -> dict[str, object
         except OSError:
             entry["runs"] = []
             entry["runsError"] = "History unavailable"
+        entry["run"] = (run_status or {}).get(entry["cveId"], {"state": "idle", "error": None})
     return {**state, "entries": entries, "count": count, "page": page, "pages": pages, "pageSize": PAGE_SIZE}
 
 
@@ -97,7 +106,52 @@ class DashboardServer(ThreadingHTTPServer):
         self.work = work
         self.sync_lock = Lock()
         self.sync_status = {"state": "idle", "error": None}
+        # shortcut: run status lives in memory; persist it if runs must be tracked across server restarts.
+        self.run_lock = Lock()
+        self.run_status: dict[str, dict] = {}
         super().__init__(address, DashboardHandler)
+
+    def start_run(self, cve_id: str, agent: Agent) -> tuple[dict, bool]:
+        """Start eval/run.py for this CVE in the background; False if one is already running."""
+        with self.run_lock:
+            current = self.run_status.get(cve_id)
+            if current is not None and current["state"] == "running":
+                return current, False
+            if not record_path(cve_id).is_file():
+                raise FileNotFoundError(f"{cve_id} is not in the local cvelistV5 checkout. Run Sync first.")
+            status = {"state": "running", "error": None, "agent": agent.value}
+            self.run_status[cve_id] = status
+            try:
+                Thread(target=self._run_pipeline, args=(cve_id, agent), daemon=True).start()
+            except RuntimeError:
+                self.run_status[cve_id] = {**status, "state": "failed", "error": "Could not start the pipeline."}
+                raise
+            return status, True
+
+    def _run_pipeline(self, cve_id: str, agent: Agent) -> None:
+        status = {"agent": agent.value, "state": "failed", "error": "Pipeline crashed. Check the server log."}
+        try:
+            with tempfile.TemporaryDirectory(prefix="xbench-web-") as tmp:
+                dataset, output = Path(tmp) / "dataset.json", Path(tmp) / "result.json"
+                dataset.write_text(json.dumps([{"cve_id": cve_id}]))
+                subprocess.run(
+                    [sys.executable, "eval/run.py", str(dataset), "--jobs", "1", "--agent", agent.value, "--output", str(output)],
+                    cwd=ROOT, stdin=subprocess.DEVNULL, check=False,
+                )
+                [result] = json.loads(output.read_text())
+            if result.get("work_dir"):
+                status["workDir"] = Path(result["work_dir"]).name
+            if result["status"] == "completed":
+                status |= {"state": "succeeded", "error": None}
+            else:
+                error = result.get("error") or {}
+                tail = str(error.get("message", "")).strip().splitlines()[-1:] or ["no details"]
+                status["error"] = f"Pipeline failed: {tail[0][:300]}"
+        except Exception:
+            logging.exception("Pipeline for %s failed", cve_id)
+        finally:
+            with self.run_lock:
+                self.run_status[cve_id] = status
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
@@ -107,7 +161,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         path, _, query = self.path.partition("?")
         if path == "/api/cves":
             try:
-                page = read_page(self.server.database, query, self.server.work)
+                with self.server.run_lock:
+                    run_status = dict(self.server.run_status)
+                page = read_page(self.server.database, query, self.server.work, run_status)
             except ValueError as exc:
                 self._json(400, {"error": str(exc)})
             except sqlite3.Error as exc:
@@ -126,13 +182,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._json(404, {"error": "Not found"})
 
     def do_POST(self) -> None:
-        if self.path != "/api/sync":
+        run = re.fullmatch(r"/api/run/(CVE-[0-9]{4}-[0-9]{4,})", self.path)
+        if self.path != "/api/sync" and run is None:
             self._json(404, {"error": "Not found"})
             return
         port = self.server.server_port
         host = self.headers.get("Host")
         if host not in (f"localhost:{port}", f"127.0.0.1:{port}") or self.headers.get("Origin") != f"http://{host}":
-            self._json(403, {"error": "Refresh the catalog from the local dashboard."})
+            self._json(403, {"error": "Actions must be requested from the local dashboard."})
+            return
+        if run is not None:
+            self._run(run[1])
             return
         if not self.server.sync_lock.acquire(blocking=False):
             self._json(409, {"error": "A catalog refresh is already in progress.", "sync": {"state": "running", "error": None}})
@@ -151,6 +211,30 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._json(200, {**result, "sync": self.server.sync_status})
         finally:
             self.server.sync_lock.release()
+
+    def _run(self, cve_id: str) -> None:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 <= length <= 1024 or self.headers.get("Transfer-Encoding") is not None:
+                raise ValueError("Invalid run request size")
+            if length and self.headers.get_content_type() != "application/json":
+                raise ValueError("Run requests must use application/json")
+            options = json.loads(self.rfile.read(length)) if length else {}
+            if not isinstance(options, dict) or set(options) - {"agent"}:
+                raise ValueError("Expected only an agent option")
+            agent = Agent(options.get("agent", Agent.CLAUDE.value))
+        except (ValueError, UnicodeError) as exc:
+            self._json(400, {"error": str(exc)})
+            return
+        try:
+            status, started = self.server.start_run(cve_id, agent)
+        except FileNotFoundError as exc:
+            self._json(404, {"error": str(exc)})
+        except (OSError, RuntimeError) as exc:
+            self.log_error("Could not start pipeline for %s: %s", cve_id, exc)
+            self._json(503, {"error": "Could not start the pipeline. Check the server log."})
+        else:
+            self._json(202 if started else 409, {"run": status})
 
     def _json(self, status: int, data: dict[str, object]) -> None:
         self._respond(status, "application/json", json.dumps(data, ensure_ascii=False).encode("utf-8"))

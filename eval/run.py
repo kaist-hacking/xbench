@@ -8,7 +8,7 @@ import argparse
 from xbench.common import filename_timestamp, iso_duration, now
 
 
-def process_cve(cve):
+def process_cve(cve, agent="claude"):
     cve_id = cve["cve_id"]
     started_at = now()
 
@@ -41,7 +41,7 @@ def process_cve(cve):
         print(f"[{cve_id}] Work dir: {work_dir}")
 
         subprocess.check_output(
-            ["uv", "run", "xbench/pipeline.py", work_dir.as_posix()],
+            ["uv", "run", "xbench/pipeline.py", work_dir.as_posix(), "--agent", agent],
             text=True,
             stderr=subprocess.STDOUT,
         )
@@ -76,14 +76,16 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("dataset", type=Path, help="Path to the dataset file")
     ap.add_argument("--jobs", type=int, default=4, help="Number of jobs to run")
+    ap.add_argument("--agent", choices=["claude", "codex"], default="claude", help="coding agent (default: claude)")
+    ap.add_argument("--output", type=Path, help="result file (default: eval/result-<dataset>-<timestamp>.json)")
     args = ap.parse_args()
 
-    result_file = Path(f"eval/result-{args.dataset.stem}-{filename_timestamp()}.json")
+    result_file = args.output or Path(f"eval/result-{args.dataset.stem}-{filename_timestamp()}.json")
     results = []
 
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:
         futures = {
-            executor.submit(process_cve, cve): cve["cve_id"]
+            executor.submit(process_cve, cve, args.agent): cve["cve_id"]
             for cve in json.loads(Path(args.dataset).read_text())
         }
 

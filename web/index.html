@@ -27,6 +27,7 @@
       min-width: 16rem;
     }
     th, td:nth-child(-n+2), td:nth-child(5) { white-space: nowrap; }
+    td:last-child { min-width: 9rem; }
     td { overflow-wrap: anywhere; }
     td > div { color: #4b5563; }
   </style>
@@ -40,6 +41,14 @@
         <span id="synced"></span>
         <button type="button" id="sync">Sync</button>
         <span id="sync-status" role="status"></span>
+      </p>
+      <p>
+        <label>Agent for new runs
+          <select id="agent">
+            <option value="claude">Claude</option>
+            <option value="codex">Codex</option>
+          </select>
+        </label>
       </p>
     </header>
     <form id="filters" action="/" method="get" role="search">
