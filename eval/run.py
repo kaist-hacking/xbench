@@ -2,22 +2,10 @@ import subprocess
 from pathlib import Path
 import re
 import json
-from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import argparse
 
-def now():
-    return datetime.now().astimezone()
-
-
-def iso_duration(elapsed: timedelta) -> str:
-    total_seconds = int(elapsed.total_seconds())
-    hours, remainder = divmod(abs(total_seconds), 3600)
-    minutes, seconds = divmod(remainder, 60)
-    units = ((hours, "H"), (minutes, "M"), (seconds, "S"))
-    duration = "".join(f"{value}{unit}" for value, unit in units if value) or "0S"
-    sign = "-" if total_seconds < 0 else ""
-    return f"{sign}PT{duration}"
+from xbench.common import filename_timestamp, iso_duration, now
 
 
 def process_cve(cve):
@@ -90,7 +78,7 @@ if __name__ == "__main__":
     ap.add_argument("--jobs", type=int, default=4, help="Number of jobs to run")
     args = ap.parse_args()
 
-    result_file = Path(f"eval/result-{args.dataset.stem}-{datetime.now().strftime('%Y%m%d%H%M%S')}.json")
+    result_file = Path(f"eval/result-{args.dataset.stem}-{filename_timestamp()}.json")
     results = []
 
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:
