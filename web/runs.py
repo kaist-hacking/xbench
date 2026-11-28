@@ -2,14 +2,15 @@
 
 import json
 import math
+import os
 import re
 import stat
 from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
 
-from xbench.common import elapsed_seconds, read_bytes
-from xbench.pipeline import read_run_report
+from xbench.common import elapsed_seconds, open_regular_file
+from xbench.pipeline import parse_run_report
 
 from .build_cve_db import CVE_ID
 
@@ -39,6 +40,18 @@ def run_cve_ids(work: Path) -> list[str]:
     return [case.name for case in work.iterdir() if any(_run_dirs(work, case.name))]
 
 
+def _read_bytes(path: Path, limit: int, *, tail: bool = False) -> bytes:
+    try:
+        with open_regular_file(path) as stream:
+            if os.fstat(stream.fileno()).st_size > limit:
+                if not tail:
+                    return b""
+                stream.seek(-limit, os.SEEK_END)
+            return stream.read(limit)
+    except OSError:
+        return b""
+
+
 def _number(value: object) -> float | None:
     if type(value) not in (int, float):
         return None
@@ -52,7 +65,7 @@ def _number(value: object) -> float | None:
 @lru_cache(maxsize=512)
 def _call_result(path: Path, mtime_ns: int, size: int) -> tuple[bool, float | None, float | None] | None:
     # Size and modification time invalidate results when a writer appends to the log.
-    for line in reversed(read_bytes(path, 256 * 1024, tail=True).splitlines()):
+    for line in reversed(_read_bytes(path, 256 * 1024, tail=True).splitlines()):
         if not line.lstrip().startswith(b"{"):
             continue
         try:
@@ -75,7 +88,7 @@ def _elapsed_seconds(report: dict) -> int | None:
 
 
 def _run_summary(run_id: str, directory: Path) -> dict:
-    report = read_run_report(directory)
+    report = parse_run_report(_read_bytes(directory / "run.json", 64 * 1024))
     state = report.get("state")
     agents = set()
     if report.get("agent") in ("codex", "claude"):

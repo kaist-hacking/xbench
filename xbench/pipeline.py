@@ -6,12 +6,23 @@ from functools import wraps
 from pathlib import Path
 
 from xbench.agent import Agent, run_agent
-from xbench.common import cve_id_from_work_dir, format_hms, now, read_json
+from xbench.common import cve_id_from_work_dir, format_hms, now, open_regular_file
+
+
+def parse_run_report(data: bytes) -> dict:
+    try:
+        report = json.loads(data)
+    except (ValueError, RecursionError):
+        return {}
+    return report if isinstance(report, dict) else {}
 
 
 def read_run_report(directory: Path) -> dict:
-    report = read_json(directory / "run.json", 64 * 1024)
-    return report if isinstance(report, dict) else {}
+    try:
+        with open_regular_file(directory / "run.json") as stream:
+            return parse_run_report(stream.read())
+    except OSError:
+        return {}
 
 
 def update_run(work_dir: Path, **fields):

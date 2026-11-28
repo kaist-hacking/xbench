@@ -1,8 +1,10 @@
-import json
 import os
 import stat
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import BinaryIO
 
 ROOT = Path(__file__).resolve().parents[1]
 CVELIST = ROOT / ".repo" / "cvelistV5" / "cves"
@@ -13,27 +15,15 @@ def cve_id_from_work_dir(work_dir: Path) -> str:
     return work_dir.parent.name
 
 
-def read_bytes(path: Path, limit: int, *, tail: bool = False) -> bytes:
-    try:
-        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-        with os.fdopen(os.open(path, flags), "rb") as stream:
-            info = os.fstat(stream.fileno())
-            if not stat.S_ISREG(info.st_mode):
-                return b""
-            if info.st_size > limit:
-                if not tail:
-                    return b""
-                stream.seek(-limit, os.SEEK_END)
-            return stream.read(limit)
-    except OSError:
-        return b""
+@contextmanager
+def open_regular_file(path: Path) -> Iterator[BinaryIO]:
+    def opener(name: str, flags: int) -> int:
+        return os.open(name, flags | os.O_NOFOLLOW | os.O_NONBLOCK)
 
-
-def read_json(path: Path, limit: int) -> object:
-    try:
-        return json.loads(read_bytes(path, limit))
-    except (ValueError, RecursionError):
-        return None
+    with open(path, "rb", opener=opener) as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise OSError(f"Not a regular file: {path}")
+        yield stream
 
 
 def now() -> datetime:
