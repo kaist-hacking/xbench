@@ -59,7 +59,7 @@ Focus on finding the information about the vulnerability. Don't miss any informa
         f"meta-cvelistv5.json not found in {work_dir}"
     )
     assert not (work_dir / "info.md").exists(), f"info.md already exists in {work_dir}"
-    run_agent(work_dir, prompt, agent, name=f"{agent.value}-collect", timeout=600)
+    run_agent(work_dir, prompt, agent, name=f"{agent.value}-collect", timeout=1200)
     return work_dir / "info.md"
 
 
