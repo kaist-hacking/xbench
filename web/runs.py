@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
-from xbench.common import elapsed_seconds, open_regular_file, parse_run_report
+from xbench.common import elapsed_seconds, parse_run_report
 
 from .build_cve_db import CVE_ID
 
@@ -41,9 +41,15 @@ def run_cve_ids(work: Path) -> list[str]:
 
 
 def _read_bytes(path: Path, limit: int, *, tail: bool = False) -> bytes:
+    def opener(name: str, flags: int) -> int:
+        return os.open(name, flags | os.O_NOFOLLOW | os.O_NONBLOCK)
+
     try:
-        with open_regular_file(path) as stream:
-            if os.fstat(stream.fileno()).st_size > limit:
+        with open(path, "rb", opener=opener) as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                return b""
+            if info.st_size > limit:
                 if not tail:
                     return b""
                 stream.seek(-limit, os.SEEK_END)

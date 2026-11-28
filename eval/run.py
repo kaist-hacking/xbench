@@ -5,13 +5,12 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from xbench.common import iso_duration, now, open_regular_file, parse_run_report
+from xbench.common import iso_duration, now, parse_run_report
 
 
 def read_run_report(directory: Path) -> dict:
     try:
-        with open_regular_file(directory / "run.json") as stream:
-            return parse_run_report(stream.read())
+        return parse_run_report((directory / "run.json").read_bytes())
     except OSError:
         return {}
 

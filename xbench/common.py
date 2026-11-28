@@ -1,12 +1,7 @@
 import json
-import os
 import re
-import stat
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import BinaryIO
 
 ROOT = Path(__file__).resolve().parents[1]
 CVELIST = ROOT / ".repo" / "cvelistV5" / "cves"
@@ -24,17 +19,6 @@ def record_path(cve_id: str) -> Path:
 
 def cve_id_from_work_dir(work_dir: Path) -> str:
     return work_dir.parent.name
-
-
-@contextmanager
-def open_regular_file(path: Path) -> Iterator[BinaryIO]:
-    def opener(name: str, flags: int) -> int:
-        return os.open(name, flags | os.O_NOFOLLOW | os.O_NONBLOCK)
-
-    with open(path, "rb", opener=opener) as stream:
-        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
-            raise OSError(f"Not a regular file: {path}")
-        yield stream
 
 
 def parse_run_report(data: bytes) -> dict:
