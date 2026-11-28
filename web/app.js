@@ -96,6 +96,13 @@ function addRow(body, entry, expanded) {
   row.insertCell().textContent = entry.attackVector || "—";
   row.insertCell().textContent = entry.kev ? "Listed" : "—";
   addHistory(row.insertCell(), entry, expanded);
+  const run = document.createElement("button");
+  run.type = "button";
+  run.id = "run-" + entry.cveId;
+  run.textContent = "Run";
+  run.setAttribute("aria-label", `Run ${entry.cveId}`);
+  run.onclick = () => alert(0);
+  row.insertCell().append(run);
 }
 
 let displayedEntries = "";
