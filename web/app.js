@@ -6,8 +6,8 @@ function loadFromUrl() {
   form.elements.q.value = params.get("q") || "";
   form.elements.remote.checked = params.get("remote") === "1";
   form.elements.critical.checked = params.get("critical") === "1";
+  form.elements.kev.checked = params.get("kev") === "kev";
   form.elements.runs.checked = params.get("runs") === "1";
-  form.elements.kev.value = params.get("kev") || "all";
   query = new URLSearchParams(new FormData(form));
   if (params.has("page")) query.set("page", params.get("page"));
   loadCatalog();
