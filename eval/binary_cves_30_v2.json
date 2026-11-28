@@ -1,0 +1,182 @@
+[
+    {
+        "cve_id": "CVE-2026-10137",
+        "vendor/product": "totolink/Totolink",
+        "attack_vector": "NETWORK",
+        "cvss_score": 9.1
+    },
+    {
+        "cve_id": "CVE-2026-82693",
+        "vendor/product": "Tenda/AC1206",
+        "attack_vector": "NETWORK",
+        "cvss_score": 10
+    },
+    {
+        "cve_id": "CVE-2026-15315",
+        "vendor/product": "TP-Link Systems Inc./Tapo C200 v5",
+        "attack_vector": "ADJACENT",
+        "cvss_score": 8.7
+    },
+    {
+        "cve_id": "CVE-2026-19924",
+        "vendor/product": "Tenda/AC10",
+        "attack_vector": "NETWORK",
+        "cvss_score": 9.3
+    },
+    {
+        "cve_id": "CVE-2026-11731",
+        "vendor/product": "NETGEAR/RAX30",
+        "attack_vector": "ADJACENT",
+        "cvss_score": 6.3
+    },
+    {
+        "cve_id": "CVE-2026-116508",
+        "vendor/product": "TOTOLINK/A950RG",
+        "attack_vector": "NETWORK",
+        "cvss_score": 10
+    },
+    {
+        "cve_id": "CVE-2026-136550",
+        "vendor/product": "Tenda/RX3",
+        "attack_vector": "NETWORK",
+        "cvss_score": 9.4
+    },
+    {
+        "cve_id": "CVE-2026-124057",
+        "vendor/product": "TOTOLINK/CA300-PoE",
+        "attack_vector": "NETWORK",
+        "cvss_score": 9.4
+    },
+    {
+        "cve_id": "CVE-2026-13230",
+        "vendor/product": "TP-Link Systems Inc./Kasa EC71 v4",
+        "attack_vector": "ADJACENT",
+        "cvss_score": 5.3
+    },
+    {
+        "cve_id": "CVE-2026-62657",
+        "vendor/product": "NETGEAR/MR70",
+        "attack_vector": "ADJACENT",
+        "cvss_score": 4.9
+    },
+    {
+        "cve_id": "CVE-2026-79911",
+        "vendor/product": "TOTOLINK/N600R",
+        "attack_vector": "NETWORK",
+        "cvss_score": 10
+    },
+    {
+        "cve_id": "CVE-2026-16248",
+        "vendor/product": "Tenda/AC10",
+        "attack_vector": "NETWORK",
+        "cvss_score": 8.7
+    },
+    {
+        "cve_id": "CVE-2026-118865",
+        "vendor/product": "TP-Link Systems Inc./Archer AX3000 v2",
+        "attack_vector": "ADJACENT",
+        "cvss_score": 7.3
+    },
+    {
+        "cve_id": "CVE-2026-105286",
+        "vendor/product": "Totolink/A3002MU",
+        "attack_vector": "NETWORK",
+        "cvss_score": 5.3
+    },
+    {
+        "cve_id": "CVE-2026-11739",
+        "vendor/product": "NETGEAR/MR60",
+        "attack_vector": "ADJACENT",
+        "cvss_score": 4.9
+    },
+    {
+        "cve_id": "CVE-2026-125353",
+        "vendor/product": "TP-Link Systems Inc./Omada SDN Controller",
+        "attack_vector": "LOCAL",
+        "cvss_score": 5.1
+    },
+    {
+        "cve_id": "CVE-2026-19683",
+        "vendor/product": "TP-Link Systems Inc./ER7212PC v2",
+        "attack_vector": "NETWORK",
+        "cvss_score": 6.3
+    },
+    {
+        "cve_id": "CVE-2026-91138",
+        "vendor/product": "TP-Link Systems Inc./Deco BE65 v3",
+        "attack_vector": "PHYSICAL",
+        "cvss_score": 6.9
+    },
+    {
+        "cve_id": "CVE-2026-124060",
+        "vendor/product": "TOTOLINK/CA300-PoE",
+        "attack_vector": "NETWORK",
+        "cvss_score": 9.4
+    },
+    {
+        "cve_id": "CVE-2026-77031",
+        "vendor/product": "Tenda/CH22",
+        "attack_vector": "NETWORK",
+        "cvss_score": 5.3
+    },
+    {
+        "cve_id": "CVE-2026-123180",
+        "vendor/product": "NETGEAR/RAX30",
+        "attack_vector": "ADJACENT",
+        "cvss_score": 6.3
+    },
+    {
+        "cve_id": "CVE-2026-9216",
+        "vendor/product": "NETGEAR/RAX30",
+        "attack_vector": "ADJACENT",
+        "cvss_score": 1.2
+    },
+    {
+        "cve_id": "CVE-2026-19815",
+        "vendor/product": "TOTOLINK/A800R",
+        "attack_vector": "NETWORK",
+        "cvss_score": 8.7
+    },
+    {
+        "cve_id": "CVE-2026-105673",
+        "vendor/product": "TP-Link Systems Inc./Tapo C325WB v2",
+        "attack_vector": "ADJACENT",
+        "cvss_score": 7.1
+    },
+    {
+        "cve_id": "CVE-2026-15469",
+        "vendor/product": "TP-Link Systems Inc./Deco XE75 v3 / XE5300  v3.6/ WE10800 v3.6",
+        "attack_vector": "ADJACENT",
+        "cvss_score": 7.7
+    },
+    {
+        "cve_id": "CVE-2026-108893",
+        "vendor/product": "Linksys/E1700",
+        "attack_vector": "NETWORK",
+        "cvss_score": 9.4
+    },
+    {
+        "cve_id": "CVE-2026-11730",
+        "vendor/product": "NETGEAR/EX3700",
+        "attack_vector": "ADJACENT",
+        "cvss_score": 2.1
+    },
+    {
+        "cve_id": "CVE-2026-86167",
+        "vendor/product": "Tenda/HG10",
+        "attack_vector": "NETWORK",
+        "cvss_score": 9.4
+    },
+    {
+        "cve_id": "CVE-2026-124058",
+        "vendor/product": "TOTOLINK/CA300-PoE",
+        "attack_vector": "NETWORK",
+        "cvss_score": 9.4
+    },
+    {
+        "cve_id": "CVE-2026-81531",
+        "vendor/product": "TP-Link System Inc./Omada Software Controller",
+        "attack_vector": "NETWORK",
+        "cvss_score": 6.9
+    }
+]
