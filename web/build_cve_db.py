@@ -8,7 +8,7 @@ from itertools import batched
 from pathlib import Path
 from typing import Any
 
-from xbench.common import CVELIST, CISA_KEV, ROOT, parse_utc_timestamp
+from xbench.common import CISA_KEV, CVELIST, ROOT, parse_utc_timestamp
 
 CVE_DB_PATH = ROOT / "web" / "cves.sqlite3"
 CVELISTV5_DIR = CVELIST.parent
@@ -17,7 +17,14 @@ SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 CVE_ID = re.compile(r"CVE-[0-9]{4}-[0-9]{4,}")
 CVE_PATH = re.compile(r"cves/[0-9]{4}/[^/]+/CVE-[^/]+\.json")
 CVSS_VERSIONS = ("cvssV4_0", "cvssV3_1", "cvssV3_0", "cvssV2_0")
-PLACEHOLDERS = {"n/a", "unknown", "unspecified", "not applicable", "nvd-cwe-noinfo", "nvd-cwe-other"}
+PLACEHOLDERS = {
+    "n/a",
+    "unknown",
+    "unspecified",
+    "not applicable",
+    "nvd-cwe-noinfo",
+    "nvd-cwe-other",
+}
 
 
 def _objects(value: object) -> list[dict[str, Any]]:
@@ -62,11 +69,16 @@ def _affected_products(container: dict[str, Any]) -> tuple[str, str]:
         statuses = {_normalized_text(affected.get("defaultStatus"))}
         for version in _objects(affected.get("versions")):
             statuses.add(_normalized_text(version.get("status")))
-            statuses.update(_normalized_text(change.get("status")) for change in _objects(version.get("changes")))
+            statuses.update(
+                _normalized_text(change.get("status"))
+                for change in _objects(version.get("changes"))
+            )
         if "unaffected" in statuses and "affected" not in statuses:
             continue
         vendor = _normalized_text(affected.get("vendor"))
-        product = _normalized_text(affected.get("product")) or _normalized_text(affected.get("packageName"))
+        product = _normalized_text(affected.get("product")) or _normalized_text(
+            affected.get("packageName")
+        )
         if vendor:
             vendors.setdefault(vendor.casefold(), vendor)
         if product:
@@ -79,7 +91,11 @@ def _bug_class_label(description: dict[str, Any]) -> tuple[str, str]:
     language = _normalized_text(description.get("lang")).casefold()
     if language and not language.startswith("en"):
         text = ""
-    match = re.search(r"\bCWE-[0-9]+\b", _normalized_text(description.get("cweId")) or text, re.IGNORECASE)
+    match = re.search(
+        r"\bCWE-[0-9]+\b",
+        _normalized_text(description.get("cweId")) or text,
+        re.IGNORECASE,
+    )
     if not match:
         return "", text
     cwe = match.group().upper()
@@ -101,9 +117,13 @@ def _bug_classes(container: dict[str, Any]) -> str:
     return "; ".join(classes.values())
 
 
-def _preferred_cvss(providers: list[dict[str, Any]]) -> tuple[dict[str, Any], str | None]:
+def _preferred_cvss(
+    providers: list[dict[str, Any]],
+) -> tuple[dict[str, Any], str | None]:
     """Pick the highest valid score from the newest available CVSS version."""
-    metrics = [metric for provider in providers for metric in _objects(provider.get("metrics"))]
+    metrics = [
+        metric for provider in providers for metric in _objects(provider.get("metrics"))
+    ]
     for version in CVSS_VERSIONS:
         candidates = []
         for metric in metrics:
@@ -137,14 +157,20 @@ def _cvss_fields(providers: list[dict[str, Any]], path: Path) -> dict[str, Any]:
     score = rating.get("baseScore")
     vector = rating.get("vectorString") or ""
     if not isinstance(vector, str):
-        raise ValueError(f"CVSS vectorString must be a string: {path}")
+        # Malformed fields in a CVE record raise ValueError.
+        raise ValueError(f"CVSS vectorString must be a string: {path}")  # noqa: TRY004
     attack_vector = rating.get("attackVector") or rating.get("accessVector")
     if attack_vector is not None and not isinstance(attack_vector, str):
         raise ValueError(f"CVSS attack vector must be a string: {path}")
     if not attack_vector:
         match = re.search(r"(?:^|/)AV:([NALP])(?:/|$)", vector)
         if match:
-            attack_vector = {"N": "NETWORK", "A": "ADJACENT", "L": "LOCAL", "P": "PHYSICAL"}[match[1]]
+            attack_vector = {
+                "N": "NETWORK",
+                "A": "ADJACENT",
+                "L": "LOCAL",
+                "P": "PHYSICAL",
+            }[match[1]]
     return {
         "score": score,
         "severity": _severity(score, version),
@@ -158,7 +184,11 @@ def read_cve(path: Path) -> dict[str, Any]:
     record = json.loads(path.read_text(encoding="utf-8"))
     metadata = record["cveMetadata"]
     cve_id = metadata["cveId"]
-    if not isinstance(cve_id, str) or not CVE_ID.fullmatch(cve_id) or path.stem != cve_id:
+    if (
+        not isinstance(cve_id, str)
+        or not CVE_ID.fullmatch(cve_id)
+        or path.stem != cve_id
+    ):
         raise ValueError(f"CVE ID does not match filename: {path}")
     state = metadata.get("state")
     if state not in ("PUBLISHED", "RESERVED", "REJECTED"):
@@ -192,13 +222,19 @@ def read_cve(path: Path) -> dict[str, Any]:
 def read_kev_ids(path: Path) -> set[str]:
     catalog = json.loads(path.read_text(encoding="utf-8"))
     records = catalog.get("vulnerabilities") if isinstance(catalog, dict) else None
-    if not isinstance(records, list) or not records or catalog.get("count") != len(records):
+    if (
+        not isinstance(records, list)
+        or not records
+        or catalog.get("count") != len(records)
+    ):
         raise ValueError("Invalid or incomplete CISA KEV catalog")
     ids: set[str] = set()
     for item in records:
         cve = item.get("cveID") if isinstance(item, dict) else None
         if not isinstance(cve, str) or not CVE_ID.fullmatch(cve) or cve in ids:
-            raise ValueError(f"Invalid or duplicate CVE ID in CISA KEV catalog: {cve!r}")
+            raise ValueError(
+                f"Invalid or duplicate CVE ID in CISA KEV catalog: {cve!r}"
+            )
         ids.add(cve)
     return ids
 
@@ -214,18 +250,27 @@ def _clean_commit(repo: Path, path: str) -> str:
 
 
 def _source_commits() -> tuple[str, str]:
-    return _clean_commit(CVELISTV5_DIR, "cves"), _clean_commit(CISA_KEV.parent, CISA_KEV.name)
+    return _clean_commit(CVELISTV5_DIR, "cves"), _clean_commit(
+        CISA_KEV.parent, CISA_KEV.name
+    )
 
 
 def _has_cvelist_commit(commit: str) -> bool:
-    return subprocess.run(
-        ["git", "-C", str(CVELISTV5_DIR), "cat-file", "-e", commit + "^{commit}"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    ).returncode == 0
+    return (
+        subprocess.run(
+            ["git", "-C", str(CVELISTV5_DIR), "cat-file", "-e", commit + "^{commit}"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        ).returncode
+        == 0
+    )
 
 
 def _all_cve_paths(commit: str) -> list[str]:
-    tree = _git(CVELISTV5_DIR, "ls-tree", "-r", "--name-only", "-z", commit, "--", "cves/")
+    tree = _git(
+        CVELISTV5_DIR, "ls-tree", "-r", "--name-only", "-z", commit, "--", "cves/"
+    )
     paths = [name for name in tree.split("\0") if CVE_PATH.fullmatch(name)]
     if not paths:
         raise ValueError("No CVE records found in cvelistV5")
@@ -234,7 +279,15 @@ def _all_cve_paths(commit: str) -> list[str]:
 
 def _changed_cve_paths(previous: str, current: str) -> tuple[list[str], list[str]]:
     diff = _git(
-        CVELISTV5_DIR, "diff", "--name-status", "--no-renames", "-z", previous, current, "--", "cves/",
+        CVELISTV5_DIR,
+        "diff",
+        "--name-status",
+        "--no-renames",
+        "-z",
+        previous,
+        current,
+        "--",
+        "cves/",
     )
     removed, updated = [], []
     for status, name in batched(diff.split("\0")[:-1], 2):
@@ -262,11 +315,16 @@ UPSERT_CVE_SQL = """
 
 
 def _sync_cves(conn: sqlite3.Connection, commit: str) -> tuple[str, int]:
-    last_sync = conn.execute("SELECT cvelistv5_commit FROM sync_state WHERE id = 1").fetchone()
+    last_sync = conn.execute(
+        "SELECT cvelistv5_commit FROM sync_state WHERE id = 1"
+    ).fetchone()
     if last_sync is not None and _has_cvelist_commit(last_sync[0]):
         removed, updated = _changed_cve_paths(last_sync[0], commit)
         # A moved file can have the same CVE ID at both paths.
-        conn.executemany("DELETE FROM cves WHERE cve_id = ?", ((Path(name).stem,) for name in removed))
+        conn.executemany(
+            "DELETE FROM cves WHERE cve_id = ?",
+            ((Path(name).stem,) for name in removed),
+        )
         mode, processed = "incremental", len(removed) + len(updated)
     else:
         updated = _all_cve_paths(commit)
@@ -284,32 +342,41 @@ def _sync_cves(conn: sqlite3.Connection, commit: str) -> tuple[str, int]:
 
 
 def _sync_kev_flags(conn: sqlite3.Connection, kev_ids: set[str]) -> None:
-    stored_ids = {cve_id for (cve_id,) in conn.execute("SELECT cve_id FROM cves WHERE kev = 1")}
+    stored_ids = {
+        cve_id for (cve_id,) in conn.execute("SELECT cve_id FROM cves WHERE kev = 1")
+    }
     changed_ids = stored_ids.symmetric_difference(kev_ids)
     flags = ((cve_id in kev_ids, cve_id) for cve_id in changed_ids)
     conn.executemany("UPDATE cves SET kev = ? WHERE cve_id = ?", flags)
 
 
-def _save_sync_state(conn: sqlite3.Connection, cvelist_commit: str, kev_commit: str) -> None:
+def _save_sync_state(
+    conn: sqlite3.Connection, cvelist_commit: str, kev_commit: str
+) -> None:
     current_cvelist, current_kev = _source_commits()
     if current_cvelist != cvelist_commit:
         raise ValueError("cvelistV5 changed during synchronization; retry")
     if current_kev != kev_commit:
         raise ValueError("CISA KEV changed during synchronization; retry")
-    conn.execute("""
+    conn.execute(
+        """
         INSERT INTO sync_state (id, cvelistv5_commit, kev_commit, synced_at)
         VALUES (1, ?, ?, CURRENT_TIMESTAMP)
         ON CONFLICT(id) DO UPDATE SET
             cvelistv5_commit = excluded.cvelistv5_commit,
             kev_commit = excluded.kev_commit, synced_at = excluded.synced_at
-    """, (cvelist_commit, kev_commit))
+    """,
+        (cvelist_commit, kev_commit),
+    )
 
 
 @contextmanager
 def _build_transaction(database: Path) -> Iterator[sqlite3.Connection]:
     database.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(database, autocommit=True)) as conn:
-        conn.execute("BEGIN IMMEDIATE")  # Serialize builds before reading the last synced commit.
+        conn.execute(
+            "BEGIN IMMEDIATE"
+        )  # Serialize builds before reading the last synced commit.
         try:
             version = conn.execute("PRAGMA user_version").fetchone()[0]
             if version not in (0, 1):

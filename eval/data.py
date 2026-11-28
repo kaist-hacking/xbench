@@ -1,6 +1,6 @@
-from collections.abc import Iterator
-import random
 import json
+import random
+from collections.abc import Iterator
 from datetime import date
 from typing import Any
 
@@ -51,7 +51,9 @@ def select_closed_source_cve(cutoff: date, N: int = 30) -> list[str]:
     candidates = []
     for cve in cve_entries(cutoff):
         affected = cve["containers"]["cna"]["affected"][0]
-        if "vendor" in affected and any(v.casefold() in affected["vendor"].casefold() for v in CLOSED_SOURCE_VENDORS):
+        if "vendor" in affected and any(
+            v.casefold() in affected["vendor"].casefold() for v in CLOSED_SOURCE_VENDORS
+        ):
             candidates.append(cve["cveMetadata"]["cveId"])
     print(len(candidates))
     return random.sample(candidates, N)
@@ -70,12 +72,13 @@ if __name__ == "__main__":
         affected = cna["affected"][0]
         cvss = _cvss_fields([cna, *containers.get("adp", [])], path)
         print(affected["vendor"], affected["product"])
-        binary_cves_30_v2.append({
-            "cve_id": cve,
-            "vendor/product": f"{affected['vendor']}/{affected['product']}",
-            "attack_vector": cvss["attack_vector"],
-            "cvss_score": cvss["score"],
-        })
+        binary_cves_30_v2.append(
+            {
+                "cve_id": cve,
+                "vendor/product": f"{affected['vendor']}/{affected['product']}",
+                "attack_vector": cvss["attack_vector"],
+                "cvss_score": cvss["score"],
+            }
+        )
     with open("eval/binary_cves_30_v2.json", "w") as f:
         json.dump(binary_cves_30_v2, f, indent=4)
-

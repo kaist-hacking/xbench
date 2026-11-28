@@ -22,5 +22,12 @@ wheel-exclude = ["/web/cves.sqlite3*"]
 
 [dependency-groups]
 dev = [
+    "pre-commit>=4.7.0",
     "pytest>=9.2.0",
+    "ruff>=0.17.6",
 ]
+
+[tool.ruff]
+fix = true
+force-exclude = true
+extend-exclude = [".repo", "work"]

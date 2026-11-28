@@ -6,11 +6,14 @@ import pytest
 from xbench.pipeline import stage
 
 
-@pytest.mark.parametrize(("error", "state"), [
-    (subprocess.TimeoutExpired("worker", 60), "timeout"),
-    (TimeoutError(), "timeout"),
-    (ValueError("worker failed"), "failed"),
-])
+@pytest.mark.parametrize(
+    ("error", "state"),
+    [
+        (subprocess.TimeoutExpired("worker", 60), "timeout"),
+        (TimeoutError(), "timeout"),
+        (ValueError("worker failed"), "failed"),
+    ],
+)
 def test_stage_records_failure(tmp_path, capsys, error, state):
     @stage
     def sample(work_dir):

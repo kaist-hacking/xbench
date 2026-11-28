@@ -1,9 +1,9 @@
-import subprocess
-from pathlib import Path
-import re
-import json
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import argparse
+import json
+import re
+import subprocess
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
 
 from xbench.common import iso_duration, now, open_regular_file, parse_run_report
 
@@ -72,7 +72,7 @@ def process_cve(cve, agent="claude"):
         else:
             print(f"[{cve_id}] Failed: {e}")
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - Each worker records its error in the result.
         result["error"] = {
             "type": type(e).__name__,
             "message": str(e),
@@ -91,11 +91,22 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("dataset", type=Path, help="Path to the dataset file")
     ap.add_argument("--jobs", type=int, default=4, help="Number of jobs to run")
-    ap.add_argument("--agent", choices=["claude", "codex"], default="claude", help="coding agent (default: claude)")
-    ap.add_argument("--output", type=Path, help="result file (default: eval/result-<dataset>-<timestamp>.json)")
+    ap.add_argument(
+        "--agent",
+        choices=["claude", "codex"],
+        default="claude",
+        help="coding agent (default: claude)",
+    )
+    ap.add_argument(
+        "--output",
+        type=Path,
+        help="result file (default: eval/result-<dataset>-<timestamp>.json)",
+    )
     args = ap.parse_args()
 
-    result_file = args.output or Path(f"eval/result-{args.dataset.stem}-{now():%Y%m%d%H%M%S}.json")
+    result_file = args.output or Path(
+        f"eval/result-{args.dataset.stem}-{now():%Y%m%d%H%M%S}.json"
+    )
     results = []
 
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:
@@ -119,7 +130,7 @@ if __name__ == "__main__":
     errors = sum(r["status"] == "error" for r in results)
     timeouts = sum(r["status"] == "timeout" for r in results)
 
-    print(f"\nAll jobs finished.")
+    print("\nAll jobs finished.")
     print(f"Total: {len(results)}")
     print(f"Completed: {completed}")
     print(f"Errors: {errors}")

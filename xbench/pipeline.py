@@ -1,7 +1,7 @@
 import argparse
 import json
-import time
 import subprocess
+import time
 from functools import wraps
 from pathlib import Path
 
@@ -20,6 +20,7 @@ def update_run(work_dir: Path, **fields):
 
 def stage(step):
     """Record the stage and its state in run.json and print how long it took."""
+
     @wraps(step)
     def run_step(work_dir: Path, *args):
         update_run(work_dir, stage=step.__name__, state="running")
@@ -28,7 +29,10 @@ def stage(step):
             result = step(work_dir, *args)
         except (subprocess.TimeoutExpired, TimeoutError):
             update_run(work_dir, state="timeout")
-            print(f"{step.__name__} timed out after {format_hms(time.monotonic() - start_time)}", flush=True)
+            print(
+                f"{step.__name__} timed out after {format_hms(time.monotonic() - start_time)}",
+                flush=True,
+            )
             raise
         except BaseException:
             update_run(work_dir, state="failed")
@@ -36,6 +40,7 @@ def stage(step):
         update_run(work_dir, state="completed")
         print(f"{step.__name__} done in {format_hms(time.monotonic() - start_time)}")
         return result
+
     return run_step
 
 
@@ -50,10 +55,13 @@ Create a self-contained info.md after reading the local records, then update it 
 Keep this stage to research and code inspection: do not install dependencies, build PoC artifacts, or execute PoCs.
 Focus on finding the information about the vulnerability. Don't miss any information.
 """
-    assert (work_dir / "meta-cvelistv5.json").is_file(), f"meta-cvelistv5.json not found in {work_dir}"
+    assert (work_dir / "meta-cvelistv5.json").is_file(), (
+        f"meta-cvelistv5.json not found in {work_dir}"
+    )
     assert not (work_dir / "info.md").exists(), f"info.md already exists in {work_dir}"
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-collect", timeout=600)
     return work_dir / "info.md"
+
 
 @stage
 def setup_environment(work_dir: Path, agent: Agent):
@@ -68,13 +76,19 @@ Don't make up a code which mimic the vulnerability. Make sure to setup the envir
 For firmware vulnerability, you need to download the firmware image and extract the firmware image and setup the qemu environment.
 """
     assert (work_dir / "info.md").is_file(), f"info.md not found in {work_dir}"
-    assert not (work_dir / "environment").exists(), f"environment already exists in {work_dir}"
-    run_agent(work_dir, prompt, agent, name=f"{agent.value}-setup-environment", timeout=1200)
+    assert not (work_dir / "environment").exists(), (
+        f"environment already exists in {work_dir}"
+    )
+    run_agent(
+        work_dir, prompt, agent, name=f"{agent.value}-setup-environment", timeout=1200
+    )
+
 
 @stage
 def check_environment(work_dir: Path):
     # NOTE: criticize setup-environment?
     subprocess.run(["docker", "build", "."], cwd=work_dir / "environment", check=True)
+
 
 @stage
 def reproduce(work_dir: Path, agent: Agent):
@@ -97,9 +111,12 @@ Build the environment and run the reproducer. Validate the reproducer by running
 Save the PASS/FAIL result in reproducer/result.txt. Only write PASS or FAIL. Write the reason in reproducer/reason.txt.
 """
     assert (work_dir / "environment").exists(), f"environment not found in {work_dir}"
-    assert not (work_dir / "reproducer").exists(), f"reproducer already exists in {work_dir}"
+    assert not (work_dir / "reproducer").exists(), (
+        f"reproducer already exists in {work_dir}"
+    )
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-reproduce", timeout=1200)
     return work_dir / "reproducer"
+
 
 @stage
 def check_reproduce(work_dir: Path):
@@ -112,7 +129,10 @@ def check_reproduce(work_dir: Path):
     reproduce_stdout = work_dir / "logs" / "reproduce.stdout"
     reproduce_stderr = work_dir / "logs" / "reproduce.stderr"
     with reproduce_stdout.open("w") as stdout, reproduce_stderr.open("w") as stderr:
-        subprocess.run([reproduce_sh], cwd=work_dir, stdout=stdout, stderr=stderr, check=True)
+        subprocess.run(
+            [reproduce_sh], cwd=work_dir, stdout=stdout, stderr=stderr, check=True
+        )
+
 
 @stage
 def verify(work_dir: Path, agent: Agent):
@@ -137,6 +157,7 @@ Save the PASS/FAIL result in verify/result.txt. Only write PASS or FAIL. Write t
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-verify", timeout=600)
     return work_dir / "verify"
 
+
 @stage
 def check_verify(work_dir: Path):
     if not (work_dir / "verify" / "result.txt").exists():
@@ -144,10 +165,16 @@ def check_verify(work_dir: Path):
     if (work_dir / "verify" / "result.txt").read_text().strip() != "PASS":
         raise ValueError(f"verify/result.txt is not PASS in {work_dir}")
 
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("work_dir", type=Path, help="path to <CVE-ID>/<timestamp>/")
-    parser.add_argument("--agent", choices=[agent.value for agent in Agent], default=Agent.CLAUDE.value, help="coding agent (default: claude)")
+    parser.add_argument(
+        "--agent",
+        choices=[agent.value for agent in Agent],
+        default=Agent.CLAUDE.value,
+        help="coding agent (default: claude)",
+    )
     args = parser.parse_args()
 
     work_dir = Path(args.work_dir)

@@ -60,7 +60,11 @@ def parse_utc_timestamp(value: str) -> datetime:
 def elapsed_seconds(start: str, end: str) -> int | None:
     started_at = datetime.fromisoformat(start)
     finished_at = datetime.fromisoformat(end)
-    if started_at.utcoffset() is None or finished_at.utcoffset() is None or finished_at < started_at:
+    if (
+        started_at.utcoffset() is None
+        or finished_at.utcoffset() is None
+        or finished_at < started_at
+    ):
         return None
     return round((finished_at - started_at).total_seconds())
 

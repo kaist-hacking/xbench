@@ -36,6 +36,7 @@ def prepare(cve_id: str) -> Path:
 
     return work_dir
 
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("cve_id", help="CVE ID")

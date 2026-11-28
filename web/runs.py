@@ -62,7 +62,9 @@ def _number(value: object) -> float | None:
 
 
 @lru_cache(maxsize=512)
-def _call_result(path: Path, mtime_ns: int, size: int) -> tuple[bool, float | None, float | None] | None:
+def _call_result(
+    path: Path, mtime_ns: int, size: int
+) -> tuple[bool, float | None, float | None] | None:
     # Size and modification time invalidate results when a writer appends to the log.
     for line in reversed(_read_bytes(path, 256 * 1024, tail=True).splitlines()):
         if not line.lstrip().startswith(b"{"):
@@ -71,8 +73,16 @@ def _call_result(path: Path, mtime_ns: int, size: int) -> tuple[bool, float | No
             event = json.loads(line)
         except (ValueError, RecursionError):
             continue
-        if isinstance(event, dict) and event.get("type") == "result" and isinstance(event.get("is_error"), bool):
-            return event["is_error"], _number(event.get("duration_ms")), _number(event.get("total_cost_usd"))
+        if (
+            isinstance(event, dict)
+            and event.get("type") == "result"
+            and isinstance(event.get("is_error"), bool)
+        ):
+            return (
+                event["is_error"],
+                _number(event.get("duration_ms")),
+                _number(event.get("total_cost_usd")),
+            )
     return None
 
 
@@ -112,7 +122,9 @@ def _run_summary(run_id: str, directory: Path) -> dict:
     costs = [cost for _, _, cost in results if cost is not None]
     return {
         "id": run_id,
-        "state": state if state in ("running", "completed", "failed", "timeout") else None,
+        "state": state
+        if state in ("running", "completed", "failed", "timeout")
+        else None,
         "stage": report.get("stage") if isinstance(report.get("stage"), str) else None,
         "agent": ", ".join(sorted(agents)) or None,
         "elapsedSeconds": _elapsed_seconds(report),
@@ -127,7 +139,11 @@ def read_runs(work: Path, cve_id: str) -> list[dict]:
     def newest_first(item: tuple[str, Path]) -> tuple[str, str, str]:
         run_id = item[0]
         timestamp = re.search(r"([0-9]{8})(?:[-_]([0-9]{6}))?$", run_id)
-        return (timestamp[1], timestamp[2] or "", run_id) if timestamp else ("", "", run_id)
+        return (
+            (timestamp[1], timestamp[2] or "", run_id)
+            if timestamp
+            else ("", "", run_id)
+        )
 
     runs = sorted(_run_dirs(work, cve_id), key=newest_first, reverse=True)
     return [_run_summary(run_id, directory) for run_id, directory in runs]
