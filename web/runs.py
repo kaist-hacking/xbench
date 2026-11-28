@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
+from urllib.parse import quote
 
 from xbench.common import elapsed_seconds, parse_run_report
 
@@ -17,21 +18,30 @@ from .build_cve_db import CVE_ID
 RUN_TIME = re.compile(r"[0-9]{8}[-_][0-9]{6}")
 
 
+def run_files_url(cve_id: str, run_id: str, *path: str) -> str:
+    return "/runs/" + quote("/".join((cve_id, run_id, *path)), errors="surrogateescape")
+
+
+def run_directory(run: Path) -> Path | None:
+    if run.is_symlink() or not run.is_dir():
+        return None
+    report = run / "run.json"
+    nested = run / run.parent.name
+    if not report.is_symlink() and report.is_file():
+        return run
+    if not nested.is_symlink() and nested.is_dir():
+        return nested
+    return run if RUN_TIME.fullmatch(run.name) else None
+
+
 def _run_dirs(work: Path, cve_id: str) -> Iterator[tuple[str, Path]]:
     case = work / cve_id
     if not CVE_ID.fullmatch(cve_id) or case.is_symlink() or not case.is_dir():
         return
     for run in case.iterdir():
-        if run.is_symlink() or not run.is_dir():
-            continue
-        report = run / "run.json"
-        nested = run / cve_id
-        if not report.is_symlink() and report.is_file():
-            yield run.name, run
-        elif not nested.is_symlink() and nested.is_dir():
-            yield run.name, nested
-        elif RUN_TIME.fullmatch(run.name):
-            yield run.name, run
+        directory = run_directory(run)
+        if directory is not None:
+            yield run.name, directory
 
 
 def run_cve_ids(work: Path) -> list[str]:
@@ -159,7 +169,7 @@ def _elapsed_seconds(report: dict) -> int | None:
         return None
 
 
-def _run_summary(run_id: str, directory: Path) -> dict:
+def _run_summary(cve_id: str, run_id: str, directory: Path) -> dict:
     report = parse_run_report(_read_bytes(directory / "run.json", 64 * 1024))
     state = report.get("state")
     stage = report.get("stage") if isinstance(report.get("stage"), str) else None
@@ -207,6 +217,7 @@ def _run_summary(run_id: str, directory: Path) -> dict:
     costs = [call.cost_usd for call in results if call.cost_usd is not None]
     return {
         "id": run_id,
+        "filesUrl": run_files_url(cve_id, run_id) + "/",
         "state": state
         if state in ("running", "completed", "failed", "timeout")
         else None,
@@ -234,4 +245,4 @@ def read_runs(work: Path, cve_id: str) -> list[dict]:
         )
 
     runs = sorted(_run_dirs(work, cve_id), key=newest_first, reverse=True)
-    return [_run_summary(run_id, directory) for run_id, directory in runs]
+    return [_run_summary(cve_id, run_id, directory) for run_id, directory in runs]

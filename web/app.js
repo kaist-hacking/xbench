@@ -78,7 +78,17 @@ function addHistory(cell, entry, expanded) {
   const list = document.createElement("ul");
   for (const run of entry.runs) {
     const item = document.createElement("li");
-    item.textContent = `${run.id} · ${runState(run)}`;
+    if (run.filesUrl) {
+      const link = document.createElement("a");
+      link.id = "files-" + run.filesUrl;
+      link.href = run.filesUrl;
+      link.textContent = run.id;
+      link.setAttribute("aria-label", `Browse files for ${entry.cveId} run ${run.id}`);
+      item.append(link);
+    } else {
+      item.append(run.id);
+    }
+    item.append(` · ${runState(run)}`);
     if (run.state === "failed") addDetail(item, run.failureReason || unreportedCause);
     addDetail(item, run.agent);
     if (run.elapsedSeconds !== null) addDetail(item, `Recorded duration · ${run.elapsedSeconds} s`);

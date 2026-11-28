@@ -21,6 +21,7 @@ from xbench.sync import sync as fetch_sources
 
 from .build_cve_db import CVE_DB_PATH, build_cve_db
 from .runs import read_runs, run_cve_ids
+from .workdir import workdir_page
 
 logger = logging.getLogger(__name__)
 WEB = ROOT / "web"
@@ -286,20 +287,35 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._respond(200, "text/html", (WEB / "index.html").read_bytes())
         elif path == "/app.js":
             self._respond(200, "text/javascript", (WEB / "app.js").read_bytes())
+        elif path.startswith("/runs/"):
+            self._browse_run(path.removeprefix("/runs/"))
         else:
             self._json(404, {"error": "Not found"})
+
+    def _has_local_host(self) -> bool:
+        port = self.server.server_port
+        return self.headers.get("Host") in (f"localhost:{port}", f"127.0.0.1:{port}")
+
+    def _browse_run(self, path: str) -> None:
+        if not self._has_local_host():
+            self._respond(
+                403, "text/plain", b"Open run files from the local dashboard."
+            )
+            return
+        try:
+            page = workdir_page(self.server.work, path)
+        except OSError:
+            self._respond(404, "text/plain", b"Run file or folder unavailable.")
+        else:
+            self._respond(200, "text/html", page)
 
     def do_POST(self) -> None:
         run = re.fullmatch(r"/api/run/(CVE-[0-9]{4}-[0-9]{4,})", self.path)
         if self.path != "/api/sync" and run is None:
             self._json(404, {"error": "Not found"})
             return
-        port = self.server.server_port
         host = self.headers.get("Host")
-        if (
-            host not in (f"localhost:{port}", f"127.0.0.1:{port}")
-            or self.headers.get("Origin") != f"http://{host}"
-        ):
+        if not self._has_local_host() or self.headers.get("Origin") != f"http://{host}":
             self._json(
                 403, {"error": "Actions must be requested from the local dashboard."}
             )
@@ -342,7 +358,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self._respond(
             status,
             "application/json",
-            json.dumps(data, ensure_ascii=False).encode("utf-8"),
+            json.dumps(data, ensure_ascii=False).encode("utf-8", "backslashreplace"),
         )
 
     def _respond(self, status: int, content_type: str, body: bytes) -> None:
