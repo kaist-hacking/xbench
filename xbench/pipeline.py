@@ -29,10 +29,7 @@ def stage(step):
             result = step(work_dir, *args)
         except (subprocess.TimeoutExpired, TimeoutError):
             update_run(work_dir, state="timeout")
-            print(
-                f"{step.__name__} timed out after {format_hms(time.monotonic() - start_time)}",
-                flush=True,
-            )
+            print(f"{step.__name__} timed out after {format_hms(time.monotonic() - start_time)}")
             raise
         except BaseException:
             update_run(work_dir, state="failed")
@@ -45,7 +42,7 @@ def stage(step):
 
 
 @stage
-def collect(work_dir: Path, agent: Agent) -> Path:
+def collect(work_dir: Path, agent: Agent):
     prompt = f"""For CVE {cve_id_from_work_dir(work_dir)}, collect public information that is helpful to build the environment and reproduce the vulnerability.
 Read the local meta-cvelistv5.json first. If meta-cisa-kev.json exists, read it too.
 If the records conflict, identify the discrepancy and use the CVE record to determine the affected product for this CVE ID.
@@ -60,7 +57,6 @@ Focus on finding the information about the vulnerability. Don't miss any informa
     )
     assert not (work_dir / "info.md").exists(), f"info.md already exists in {work_dir}"
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-collect", timeout=1200)
-    return work_dir / "info.md"
 
 
 @stage
@@ -76,12 +72,8 @@ Don't make up a code which mimic the vulnerability. Make sure to setup the envir
 For firmware vulnerability, you need to download the firmware image and extract the firmware image and setup the qemu environment.
 """
     assert (work_dir / "info.md").is_file(), f"info.md not found in {work_dir}"
-    assert not (work_dir / "environment").exists(), (
-        f"environment already exists in {work_dir}"
-    )
-    run_agent(
-        work_dir, prompt, agent, name=f"{agent.value}-setup-environment", timeout=1200
-    )
+    assert not (work_dir / "environment").exists(), f"environment already exists in {work_dir}"
+    run_agent(work_dir, prompt, agent, name=f"{agent.value}-setup-environment", timeout=1200)
 
 
 @stage
@@ -115,7 +107,6 @@ Save the PASS/FAIL result in reproducer/result.txt. Only write PASS or FAIL. Wri
         f"reproducer already exists in {work_dir}"
     )
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-reproduce", timeout=1200)
-    return work_dir / "reproducer"
 
 
 @stage
@@ -129,9 +120,7 @@ def check_reproduce(work_dir: Path):
     reproduce_stdout = work_dir / "logs" / "reproduce.stdout"
     reproduce_stderr = work_dir / "logs" / "reproduce.stderr"
     with reproduce_stdout.open("w") as stdout, reproduce_stderr.open("w") as stderr:
-        subprocess.run(
-            [reproduce_sh], cwd=work_dir, stdout=stdout, stderr=stderr, check=True
-        )
+        subprocess.run([reproduce_sh], cwd=work_dir, stdout=stdout, stderr=stderr, check=True)
 
 
 @stage
@@ -155,7 +144,6 @@ Save the PASS/FAIL result in verify/result.txt. Only write PASS or FAIL. Write t
     assert (work_dir / "reproducer").exists(), f"reproducer not found in {work_dir}"
     assert not (work_dir / "verify").exists(), f"verify already exists in {work_dir}"
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-verify", timeout=600)
-    return work_dir / "verify"
 
 
 @stage
