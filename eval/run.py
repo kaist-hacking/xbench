@@ -8,13 +8,6 @@ from pathlib import Path
 from xbench.common import iso_duration, now, parse_run_report
 
 
-def read_run_report(directory: Path) -> dict:
-    try:
-        return parse_run_report((directory / "run.json").read_bytes())
-    except OSError:
-        return {}
-
-
 def process_cve(cve, agent="claude"):
     cve_id = cve["cve_id"]
     started_at = now()
@@ -64,7 +57,12 @@ def process_cve(cve, agent="claude"):
             "message": e.output or str(e),
             "returncode": e.returncode,
         }
-        report = read_run_report(work_dir) if work_dir is not None else {}
+        report = {}
+        if work_dir is not None:
+            try:
+                report = parse_run_report((work_dir / "run.json").read_bytes())
+            except OSError:
+                pass
         if report.get("state") == "timeout":
             result.update(status="timeout", stage=report.get("stage"))
             print(f"[{cve_id}] {result['stage'] or 'Pipeline'} timed out")
