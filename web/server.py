@@ -12,7 +12,7 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock, Thread
-from time import monotonic
+from time import time
 from urllib.parse import parse_qsl
 
 from xbench.agent import Agent
@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 WEB = ROOT / "web"
 WORK = ROOT / "work"
 PAGE_SIZE = 100
-AUTO_SYNC_INTERVAL_SECONDS = 60 * 60
+SECONDS_PER_HOUR = 60 * 60
 SEARCH_COLUMNS = (
     "cve_id",
     "title",
@@ -148,7 +148,7 @@ class DashboardServer(ThreadingHTTPServer):
         self.work = work
         self.sync_lock = Lock()
         self.sync_status = {"state": "idle", "error": None}
-        self._next_auto_sync = monotonic() + AUTO_SYNC_INTERVAL_SECONDS
+        self._last_checked_hour = int(time()) // SECONDS_PER_HOUR
         # shortcut: run status lives in memory; persist it if runs must be tracked across server restarts.
         self.run_lock = Lock()
         self.run_status: dict[str, dict] = {}
@@ -157,10 +157,10 @@ class DashboardServer(ThreadingHTTPServer):
     def service_actions(self) -> None:
         """The server calls this hook even when no browser is connected."""
         super().service_actions()
-        now = monotonic()
-        if now < self._next_auto_sync:
+        hour = int(time()) // SECONDS_PER_HOUR
+        if hour <= self._last_checked_hour:
             return
-        self._next_auto_sync = now + AUTO_SYNC_INTERVAL_SECONDS
+        self._last_checked_hour = hour
         try:
             Thread(target=self.sync_catalog, daemon=True).start()
         except RuntimeError:
