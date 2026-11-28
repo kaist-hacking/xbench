@@ -87,6 +87,44 @@ def _error_line(message: object) -> str | None:
     return visible or None
 
 
+def _codex_session_error(sessions: Path) -> str | None:
+    if sessions.is_symlink() or not sessions.is_dir():
+        return None
+    rollouts = sessions.rglob("rollout-*.jsonl")
+    path = next(rollouts, None)
+    # Multiple rollouts can include subagents, so use the stage's stderr in that case.
+    if path is None or next(rollouts, None) is not None:
+        return None
+    tail = _read_bytes(path, 64 * 1024, tail=True).rstrip()
+    event = parse_run_report(tail.rsplit(b"\n", 1)[-1])
+    payload = event.get("payload")
+    if (
+        event.get("type") == "event_msg"
+        and isinstance(payload, dict)
+        and payload.get("type") == "task_complete"
+    ):
+        error = payload.get("error")
+        if isinstance(error, dict):
+            return _error_line(error.get("message")) or _error_line(
+                error.get("codex_error_info")
+            )
+    return None
+
+
+def _codex_stderr_error(path: Path) -> str | None:
+    lines = _read_bytes(path, 16 * 1024, tail=True).rstrip().splitlines()
+    if (
+        len(lines) >= 2
+        and lines[-2] == b"tokens used"
+        and lines[-1].replace(b",", b"").isdigit()
+    ):
+        del lines[-2:]
+    if lines and lines[-1].startswith(b"ERROR: "):
+        message = lines[-1].removeprefix(b"ERROR: ").decode("utf-8", "replace")
+        return _error_line(message)
+    return None
+
+
 @lru_cache(maxsize=512)
 def _call_result(path: Path, mtime_ns: int, size: int) -> _CallResult | None:
     # Size and modification time invalidate results when a writer appends to the log.
@@ -131,10 +169,13 @@ def _run_summary(run_id: str, directory: Path) -> dict:
         recorded_agent = None
     agents = {recorded_agent} if recorded_agent else set()
     results = []
-    stage_reasons = []
+    stage_reasons = {}
     logs = directory / "logs"
     if not logs.is_symlink() and logs.is_dir():
-        for log in logs.glob("sbx*.stdout"):
+        files = {path.name: path for path in logs.glob("*")}
+        for log in files.values():
+            if not log.match("sbx*.stdout"):
+                continue
             try:
                 info = log.lstat()
             except FileNotFoundError:
@@ -152,7 +193,16 @@ def _run_summary(run_id: str, directory: Path) -> dict:
                 and name[2] == failed_stage
                 and (not recorded_agent or name[1] == recorded_agent)
             ):
-                stage_reasons.append(result.failure_reason if result else None)
+                stage_reasons[name[1]] = result.failure_reason if result else None
+        if failed_stage and recorded_agent != "claude":
+            sessions = files.get(f"codex-codex-{failed_stage}.sessions")
+            stderr = files.get(f"sbx-codex-{failed_stage}.stderr")
+            reason = _codex_session_error(sessions) if sessions else None
+            if not reason and stderr:
+                reason = _codex_stderr_error(stderr)
+            if reason:
+                agents.add("codex")
+                stage_reasons["codex"] = reason
     durations = [call.duration_ms for call in results if call.duration_ms is not None]
     costs = [call.cost_usd for call in results if call.cost_usd is not None]
     return {
@@ -161,7 +211,9 @@ def _run_summary(run_id: str, directory: Path) -> dict:
         if state in ("running", "completed", "failed", "timeout")
         else None,
         "stage": stage,
-        "failureReason": stage_reasons[0] if len(stage_reasons) == 1 else None,
+        "failureReason": next(iter(stage_reasons.values()))
+        if len(stage_reasons) == 1
+        else None,
         "agent": ", ".join(sorted(agents)) or None,
         "elapsedSeconds": _elapsed_seconds(report),
         "callsSucceeded": sum(not call.failed for call in results),

@@ -54,6 +54,8 @@ function shortFailureReason(run) {
   if (run.agent === "claude" && reason === "Failed to authenticate: OAuth session expired and could not be refreshed") {
     return "Claude OAuth session expired";
   }
+  const cyberRisk = "This content was flagged for possible cybersecurity risk.";
+  if (run.agent === "codex" && reason.startsWith(cyberRisk)) return cyberRisk;
   const chars = Array.from(reason);
   return chars.length > 80 ? chars.slice(0, 79).join("").trimEnd() + "…" : reason;
 }
