@@ -7,6 +7,10 @@ Every hour after startup, the server fetches cvelistV5 and CISA KEV and updates 
 
 **Has runs** filters the catalog to CVEs with saved work directories. Expand a history to see recorded job states and agent usage. Runs without a final job state appear as **Outcome unreported**. The dashboard refreshes every five seconds.
 
+## Setup
+
+Install Docker Sandbox (https://docs.docker.com/ai/sandboxes/install/)
+
 ## How to run
 
 ```sh
