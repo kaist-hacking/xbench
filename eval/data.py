@@ -1,11 +1,11 @@
 from collections.abc import Iterator
 import random
 import json
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Any
 
 from web.build_cve_db import _cvss_fields
-from xbench.common import CVELIST
+from xbench.common import CVELIST, parse_utc_timestamp
 from xbench.prepare import record_path
 
 OPENAI_GPT_6_2_SOL_CUTOFF = date(2026, 6, 1)
@@ -23,11 +23,6 @@ CLOSED_SOURCE_VENDORS = [
 ]
 
 
-def _utc_day(timestamp: str) -> date:
-    instant = datetime.fromisoformat(timestamp)
-    return instant.astimezone(UTC).date() if instant.tzinfo else instant.date()
-
-
 def cve_entries(from_date: date) -> Iterator[dict[str, Any]]:
     """Yield published CVE records whose publication day (UTC) is strictly after from_date."""
     for year_dir in sorted(CVELIST.iterdir()):
@@ -39,7 +34,7 @@ def cve_entries(from_date: date) -> Iterator[dict[str, Any]]:
             published = meta.get("datePublished")
             if meta.get("state") != "PUBLISHED" or not published:
                 continue
-            if _utc_day(published) > from_date:
+            if parse_utc_timestamp(published).date() > from_date:
                 yield cve
 
 
