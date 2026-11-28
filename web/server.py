@@ -11,6 +11,7 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock, Thread
+from time import monotonic
 from urllib.parse import parse_qsl
 
 from xbench.agent import Agent
@@ -24,6 +25,7 @@ from .runs import read_runs, run_cve_ids
 WEB = ROOT / "web"
 WORK = ROOT / "work"
 PAGE_SIZE = 100
+AUTO_SYNC_INTERVAL_SECONDS = 60 * 60
 SEARCH_COLUMNS = ("cve_id", "title", "vendor", "product", "bug_class", "severity", "attack_vector", "vector_string")
 
 
@@ -106,10 +108,40 @@ class DashboardServer(ThreadingHTTPServer):
         self.work = work
         self.sync_lock = Lock()
         self.sync_status = {"state": "idle", "error": None}
+        self._next_auto_sync = monotonic() + AUTO_SYNC_INTERVAL_SECONDS
         # shortcut: run status lives in memory; persist it if runs must be tracked across server restarts.
         self.run_lock = Lock()
         self.run_status: dict[str, dict] = {}
         super().__init__(address, DashboardHandler)
+
+    def service_actions(self) -> None:
+        """The server calls this hook even when no browser is connected."""
+        super().service_actions()
+        now = monotonic()
+        if now < self._next_auto_sync:
+            return
+        self._next_auto_sync = now + AUTO_SYNC_INTERVAL_SECONDS
+        try:
+            Thread(target=self.sync_catalog, daemon=True).start()
+        except RuntimeError:
+            logging.exception("Could not start hourly catalog sync")
+
+    def sync_catalog(self) -> tuple[int, dict]:
+        if not self.sync_lock.acquire(blocking=False):
+            return 409, {"error": "A catalog refresh is already in progress.", "sync": {"state": "running", "error": None}}
+        try:
+            self.sync_status = {"state": "running", "error": None}
+            fetch_sources()
+            result = build_cve_db(self.database)
+            self.sync_status = {"state": "succeeded", "error": None, "processed": result["processed"]}
+            return 200, {**result, "sync": self.sync_status}
+        except Exception:
+            logging.exception("Catalog refresh failed")
+            error = "Sync failed. Check the server log."
+            self.sync_status = {"state": "failed", "error": error}
+            return 503, {"error": error, "sync": self.sync_status}
+        finally:
+            self.sync_lock.release()
 
     def start_run(self, cve_id: str, agent: Agent) -> tuple[dict, bool]:
         """Start eval/run.py for this CVE in the background; False if one is already running."""
@@ -196,23 +228,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if run is not None:
             self._run(run[1])
             return
-        if not self.server.sync_lock.acquire(blocking=False):
-            self._json(409, {"error": "A catalog refresh is already in progress.", "sync": {"state": "running", "error": None}})
-            return
-        self.server.sync_status = {"state": "running", "error": None}
-        try:
-            fetch_sources()
-            result = build_cve_db(self.server.database)
-        except Exception as exc:
-            self.log_error("Catalog refresh failed: %s", exc)
-            error = "Sync failed. Check the server log."
-            self.server.sync_status = {"state": "failed", "error": error}
-            self._json(503, {"error": error, "sync": self.server.sync_status})
-        else:
-            self.server.sync_status = {"state": "succeeded", "error": None, "processed": result["processed"]}
-            self._json(200, {**result, "sync": self.server.sync_status})
-        finally:
-            self.server.sync_lock.release()
+        self._json(*self.server.sync_catalog())
 
     def _run(self, cve_id: str) -> None:
         try:
