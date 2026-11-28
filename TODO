@@ -1,8 +1,7 @@
 detection/mitigation stage
 
 web -- enhance "run history" column
-- error message
-    - cybersecurity risk flagged
 - explore work directory for each run trials
 
 handle TIMEOUT cases.. quite frequent..
+Currently, we have 20min(collect) + 20m(setup-environment) + 20m(reproduce).
