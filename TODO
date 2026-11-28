@@ -4,3 +4,5 @@ web -- enhance "run history" column
 - error message
     - cybersecurity risk flagged
 - explore work directory for each run trials
+
+handle TIMEOUT cases.. quite frequent..
