@@ -4,7 +4,8 @@
 - https://anything2shell.com/
 
 academic papers
-- CVE-Genie (CCS '26)
+- CVE-Genie (CCS '26) [paper](https://sites.cs.ucsb.edu/~chris/research/doc/ccs26_cvegenie.pdf) [code](https://github.com/BUseclab/cve-genie)
+- [LLM Agents can Autonomously Exploit One-day Vulnerabilities](https://arxiv.org/abs/2404.08144)
 
 hacking conferences
 - [The death of TTPs, unprompted 2026.10](https://www.youtube.com/watch?v=7q7CSxntccw)
