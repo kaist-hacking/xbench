@@ -188,6 +188,9 @@ function pageButton(id, destination, pages) {
 }
 
 const sync = document.getElementById("sync");
+const syncTimeFormat = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "medium",
+});
 let syncingHere = false;
 function renderSync(status) {
   if (!status) return;
@@ -218,7 +221,8 @@ async function loadCatalog() {
       ? `${count.toLocaleString()} CVEs · ${page * pageSize + 1}–${page * pageSize + entries.length}`
       : "No matching CVEs.";
     if (summary.textContent !== text) summary.textContent = text;
-    document.getElementById("synced").textContent = `Last sync ${syncedAt} UTC`;
+    const syncedTime = new Date(syncedAt.replace(" ", "T") + "Z");
+    document.getElementById("synced").textContent = `Last sync ${syncTimeFormat.format(syncedTime)} KST`;
     document.getElementById("page").textContent = pages ? `${page + 1} / ${pages}` : "";
     pageButton("prev", page - 1, pages);
     pageButton("next", page + 1, pages);
