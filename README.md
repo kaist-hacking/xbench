@@ -8,9 +8,13 @@ Install Docker Sandbox (https://docs.docker.com/ai/sandboxes/install/)
 ## How to run
 
 ```sh
+# Start the web dashboard
 uv run xbench.web
+
+# Manually sync the CVE catalog
 uv run xbench.sync
 
+# Prepare a work directory and run the pipeline
 uv run xbench/prepare.py CVE-XXXX-XXXX
 uv run xbench/pipeline.py <work_dir>
 ```
