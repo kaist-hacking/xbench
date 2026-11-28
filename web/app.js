@@ -72,7 +72,8 @@ function addHistory(cell, entry, expanded) {
   summary.id = "history-" + entry.cveId;
   const count = entry.runs.length;
   const latest = entry.runs[0];
-  summary.textContent = `${count} ${count === 1 ? "run" : "runs"} · ${runState(latest)}`;
+  const status = latest.state === "completed" ? "SUCCESS" : runState(latest);
+  summary.textContent = `${count} ${count === 1 ? "run" : "runs"} · ${status}`;
   if (latest.state === "failed") summary.textContent += ` · ${shortFailureReason(latest)}`;
   const list = document.createElement("ul");
   for (const run of entry.runs) {
