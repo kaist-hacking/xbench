@@ -9,7 +9,7 @@ from xbench.agent import Agent, run_agent
 from xbench.common import cve_id_from_work_dir, format_hms, now
 
 
-def update_run(work_dir: Path, **fields):
+def _update_run_json(work_dir: Path, **fields):
     """Merge fields into work_dir/run.json, which the dashboard reads for run history."""
     path = work_dir / "run.json"
     timestamp = now().isoformat(timespec="seconds")
@@ -23,18 +23,18 @@ def stage(step):
 
     @wraps(step)
     def run_step(work_dir: Path, *args):
-        update_run(work_dir, stage=step.__name__, state="running")
+        _update_run_json(work_dir, stage=step.__name__, state="running")
         start_time = time.monotonic()
         try:
             result = step(work_dir, *args)
         except (subprocess.TimeoutExpired, TimeoutError):
-            update_run(work_dir, state="timeout")
+            _update_run_json(work_dir, state="timeout")
             print(f"{step.__name__} timed out after {format_hms(time.monotonic() - start_time)}")
             raise
         except BaseException:
-            update_run(work_dir, state="failed")
+            _update_run_json(work_dir, state="failed")
             raise
-        update_run(work_dir, state="completed")
+        _update_run_json(work_dir, state="completed")
         print(f"{step.__name__} done in {format_hms(time.monotonic() - start_time)}")
         return result
 
