@@ -28,6 +28,7 @@ dev = [
 ]
 
 [tool.ruff]
+line-length = 120
 fix = true
 force-exclude = true
 extend-exclude = [".repo", "work"]
