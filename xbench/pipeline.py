@@ -1,4 +1,5 @@
 import argparse
+import time
 import subprocess
 from pathlib import Path
 
@@ -104,6 +105,14 @@ def check_verify(work_dir: Path):
     if (work_dir / "verify" / "result.txt").read_text().strip() != "PASS":
         raise ValueError(f"verify/result.txt is not PASS in {work_dir}")
 
+def run_stage(step, *args):
+    start_time = time.time()
+    step(*args)
+    end_time = time.time()
+    hours, remainder = divmod(int(end_time - start_time), 3600)
+    minutes, seconds = divmod(remainder, 60)
+    print(f"{step.__name__} done in {hours:02d}:{minutes:02d}:{seconds:02d}")
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("work_dir", type=Path, help="path to <CVE-ID>/<timestamp>/")
@@ -113,10 +122,10 @@ if __name__ == "__main__":
     work_dir = Path(args.work_dir)
     agent = Agent(args.agent)
 
-    collect(work_dir, agent)
-    setup_environment(work_dir, agent)
-    check_environment(work_dir)
-    reproduce(work_dir, agent)
-    check_reproduce(work_dir)
-    verify(work_dir, agent)
-    check_verify(work_dir)
+    run_stage(collect, work_dir, agent)
+    run_stage(setup_environment, work_dir, agent)
+    run_stage(check_environment, work_dir)
+    run_stage(reproduce, work_dir, agent)
+    run_stage(check_reproduce, work_dir)
+    run_stage(verify, work_dir, agent)
+    run_stage(check_verify, work_dir)
