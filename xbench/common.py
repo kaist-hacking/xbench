@@ -1,3 +1,4 @@
+import json
 import os
 import stat
 from collections.abc import Iterator
@@ -24,6 +25,14 @@ def open_regular_file(path: Path) -> Iterator[BinaryIO]:
         if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
             raise OSError(f"Not a regular file: {path}")
         yield stream
+
+
+def parse_run_report(data: bytes) -> dict:
+    try:
+        report = json.loads(data)
+    except (ValueError, RecursionError):
+        return {}
+    return report if isinstance(report, dict) else {}
 
 
 def now() -> datetime:

@@ -9,8 +9,7 @@ from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
 
-from xbench.common import elapsed_seconds, open_regular_file
-from xbench.pipeline import parse_run_report
+from xbench.common import elapsed_seconds, open_regular_file, parse_run_report
 
 from .build_cve_db import CVE_ID
 

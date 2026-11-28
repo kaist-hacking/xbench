@@ -1,8 +1,9 @@
+import json
 import subprocess
 
 import pytest
 
-from xbench.pipeline import read_run_report, stage
+from xbench.pipeline import stage
 
 
 @pytest.mark.parametrize(("error", "state"), [
@@ -19,7 +20,7 @@ def test_stage_records_failure(tmp_path, capsys, error, state):
         sample(tmp_path)
 
     assert raised.value is error
-    report = read_run_report(tmp_path)
+    report = json.loads((tmp_path / "run.json").read_text())
     assert (report["stage"], report["state"]) == ("sample", state)
     if state == "timeout":
         assert "sample timed out" in capsys.readouterr().out

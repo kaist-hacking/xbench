@@ -5,8 +5,15 @@ import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import argparse
 
-from xbench.common import filename_timestamp, iso_duration, now
-from xbench.pipeline import read_run_report
+from xbench.common import filename_timestamp, iso_duration, now, open_regular_file, parse_run_report
+
+
+def read_run_report(directory: Path) -> dict:
+    try:
+        with open_regular_file(directory / "run.json") as stream:
+            return parse_run_report(stream.read())
+    except OSError:
+        return {}
 
 
 def process_cve(cve, agent="claude"):
