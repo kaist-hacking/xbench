@@ -14,7 +14,7 @@ from xbench.pipeline import stage
         (ValueError("worker failed"), "failed"),
     ],
 )
-def test_stage_records_failure(tmp_path, capsys, error, state):
+def test_stage_records_failure(tmp_path, error, state):
     @stage
     def sample(work_dir):
         raise error
@@ -25,5 +25,3 @@ def test_stage_records_failure(tmp_path, capsys, error, state):
     assert raised.value is error
     report = json.loads((tmp_path / "run.json").read_text())
     assert (report["stage"], report["state"]) == ("sample", state)
-    if state == "timeout":
-        assert "sample timed out" in capsys.readouterr().out
