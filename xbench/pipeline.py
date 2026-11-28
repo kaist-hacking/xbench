@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 from xbench.agent import Agent, run_agent
-from xbench.common import cve_id_from_work_dir
+from xbench.common import cve_id_from_work_dir, format_hms
 
 
 def collect(work_dir: Path, agent: Agent) -> Path:
@@ -109,9 +109,7 @@ def run_stage(step, *args):
     start_time = time.time()
     step(*args)
     end_time = time.time()
-    hours, remainder = divmod(int(end_time - start_time), 3600)
-    minutes, seconds = divmod(remainder, 60)
-    print(f"{step.__name__} done in {hours:02d}:{minutes:02d}:{seconds:02d}")
+    print(f"{step.__name__} done in {format_hms(end_time - start_time)}")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

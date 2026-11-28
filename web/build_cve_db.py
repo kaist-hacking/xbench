@@ -4,12 +4,11 @@ import sqlite3
 import subprocess
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
-from datetime import UTC, datetime
 from itertools import batched
 from pathlib import Path
 from typing import Any
 
-from xbench.common import CVELIST, CISA_KEV, ROOT
+from xbench.common import CVELIST, CISA_KEV, ROOT, parse_utc_timestamp
 
 CVE_DB_PATH = ROOT / "web" / "cves.sqlite3"
 CVELISTV5_DIR = CVELIST.parent
@@ -35,10 +34,8 @@ def _normalized_text(value: object) -> str:
 def _utc_timestamp(value: object) -> str | None:
     if not isinstance(value, str) or not value:
         return None
-    date = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    if date.tzinfo is None:
-        date = date.replace(tzinfo=UTC)  # CVE List timestamps without an offset are UTC.
-    return date.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    instant = parse_utc_timestamp(value.replace("Z", "+00:00"))
+    return instant.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def _english_text(items: object) -> str:

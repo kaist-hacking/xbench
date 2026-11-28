@@ -6,9 +6,10 @@ import os
 import re
 import stat
 from collections.abc import Iterator
-from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
+
+from xbench.common import elapsed_seconds
 
 from .build_cve_db import CVE_ID
 
@@ -115,13 +116,10 @@ def _elapsed_seconds(report: dict) -> int | None:
     if report.get("state") not in ("completed", "failed"):
         return None
     try:
-        start = datetime.fromisoformat(report.get("run_started_at") or report["started_at"])
-        end = datetime.fromisoformat(report["updated_at"])
-        if start.utcoffset() is not None and end.utcoffset() is not None and end >= start:
-            return round((end - start).total_seconds())
+        start = report.get("run_started_at") or report["started_at"]
+        return elapsed_seconds(start, report["updated_at"])
     except (KeyError, TypeError, ValueError, OverflowError):
-        pass
-    return None
+        return None
 
 
 def _run_summary(run_id: str, directory: Path, cve_id: str, batch_report: dict) -> dict:
