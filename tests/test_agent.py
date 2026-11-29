@@ -1,6 +1,5 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
-
 import pytest
 
 from xbench.agent import Agent, run_agent
