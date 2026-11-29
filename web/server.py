@@ -17,9 +17,9 @@ from urllib.parse import parse_qsl
 
 from xbench.agent import Agent
 from xbench.common import ROOT, record_path
-from xbench.sync import sync as fetch_sources
+from xbench.sync import sync_catalog
 
-from .build_cve_db import CVE_DB_PATH, build_cve_db
+from .build_cve_db import CVE_DB_PATH
 from .runs import read_runs, run_cve_ids
 from .workdir import workdir_page
 
@@ -174,8 +174,7 @@ class DashboardServer(ThreadingHTTPServer):
             }
         try:
             self.sync_status = {"state": "running", "error": None}
-            fetch_sources()
-            result = build_cve_db(self.database)
+            result = sync_catalog(self.database)
             self.sync_status = {
                 "state": "succeeded",
                 "error": None,
