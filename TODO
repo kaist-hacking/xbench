@@ -1,4 +1,0 @@
-detection/mitigation stage
-
-handle TIMEOUT cases.. quite frequent..
-Currently, we have 20min(collect) + 20m(setup-environment) + 20m(reproduce).
