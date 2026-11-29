@@ -6,7 +6,7 @@ from pathlib import Path
 from xbench.common import CISA_KEV, ROOT, now, record_path
 
 
-def cisa_entry(cve_id: str) -> dict | None:
+def _cisa_entry(cve_id: str) -> dict | None:
     assert CISA_KEV.is_file()
     catalog = json.loads(CISA_KEV.read_text(encoding="utf-8"))
     for entry in catalog.get("vulnerabilities", []):
@@ -28,7 +28,7 @@ def prepare(cve_id: str) -> Path:
     meta_cvelistv5 = work_dir / "meta-cvelistv5.json"
     shutil.copyfile(record, meta_cvelistv5)
 
-    entry = cisa_entry(cve_id)
+    entry = _cisa_entry(cve_id)
     if entry is not None:
         (work_dir / "meta-cisa-kev.json").write_text(
             json.dumps(entry, indent=2) + "\n", encoding="utf-8"
