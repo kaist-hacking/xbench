@@ -24,3 +24,11 @@ uv run xbench.web
 uv run xbench/prepare.py CVE-XXXX-XXXX
 uv run xbench/pipeline.py <work_dir>
 ```
+
+## How it works
+
+4 stages:
+1. Collect information about the CVE
+2. Setup the environment
+3. Reproduce the CVE
+4. Verify the CVE
