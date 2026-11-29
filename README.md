@@ -32,3 +32,8 @@ uv run xbench/pipeline.py <work_dir>
 2. Setup the environment
 3. Reproduce the CVE
 4. Verify the CVE
+
+## License
+
+The [MIT License](LICENSE) covers the original XBench code.
+Third-party materials in the evaluation archive are subject to their original terms.
