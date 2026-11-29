@@ -112,11 +112,11 @@ Save the PASS/FAIL result in reproducer/result.txt. Only write PASS or FAIL. Wri
     assert (work_dir / "reproducer" / "result.txt").is_file(), f"reproducer/result.txt not found in {work_dir}"
     assert (work_dir / "reproducer" / "result.txt").read_text().strip() == "PASS", f"reproducer/result.txt is not PASS in {work_dir}"
 
-    reproduce_sh = work_dir / "reproducer" / "reproduce.sh"
-    reproduce_stdout = work_dir / "logs" / "reproduce.stdout"
-    reproduce_stderr = work_dir / "logs" / "reproduce.stderr"
-    with reproduce_stdout.open("w") as stdout, reproduce_stderr.open("w") as stderr:
-        subprocess.run([reproduce_sh], cwd=work_dir, stdout=stdout, stderr=stderr, check=True)
+    with (work_dir / "logs" / "reproduce.stdout").open("w") as stdout, (work_dir / "logs" / "reproduce.stderr").open("w") as stderr:
+        subprocess.run(
+            [(work_dir / "reproducer" / "reproduce.sh").as_posix()],
+            cwd=work_dir, stdout=stdout, stderr=stderr, check=True
+        )
 
 
 @stage
