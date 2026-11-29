@@ -17,7 +17,7 @@ uv sync
 # Update CVE database
 uv run xbench.sync
 
-# Start the web dashboard at [127.0.0.1:8000](http://127.0.0.1:8000/)
+# Start the web dashboard at 127.0.0.1:8000
 uv run xbench.web
 
 # Prepare a work directory and run the pipeline
