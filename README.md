@@ -31,7 +31,7 @@ uv run xbench/pipeline.py <work_dir>
 1. Collect information about the CVE
 2. Setup the environment
 3. Reproduce the CVE
-4. Verify the CVE
+4. Verify the reproducer
 
 ## License
 
