@@ -73,10 +73,12 @@ For firmware vulnerability, you need to download the firmware image and extract 
 """
     assert (work_dir / "info.md").is_file(), f"info.md not found in {work_dir}"
     assert not (work_dir / "environment").exists(), f"environment already exists in {work_dir}"
+
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-setup-environment", timeout=1200)
 
+    check_environment(work_dir)
 
-@stage
+
 def check_environment(work_dir: Path):
     # NOTE: criticize setup-environment?
     subprocess.run(["docker", "build", "."], cwd=work_dir / "environment", check=True)
@@ -108,8 +110,9 @@ Save the PASS/FAIL result in reproducer/result.txt. Only write PASS or FAIL. Wri
     )
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-reproduce", timeout=1200)
 
+    check_reproduce(work_dir)
 
-@stage
+
 def check_reproduce(work_dir: Path):
     if not (work_dir / "reproducer" / "result.txt").exists():
         raise ValueError(f"reproducer/result.txt not found in {work_dir}")
@@ -143,10 +146,11 @@ Save the PASS/FAIL result in verify/result.txt. Only write PASS or FAIL. Write t
 """
     assert (work_dir / "reproducer").exists(), f"reproducer not found in {work_dir}"
     assert not (work_dir / "verify").exists(), f"verify already exists in {work_dir}"
+
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-verify", timeout=600)
 
+    check_verify(work_dir)
 
-@stage
 def check_verify(work_dir: Path):
     if not (work_dir / "verify" / "result.txt").exists():
         raise ValueError(f"verify/result.txt not found in {work_dir}")
@@ -170,8 +174,5 @@ if __name__ == "__main__":
 
     collect(work_dir, agent)
     setup_environment(work_dir, agent)
-    check_environment(work_dir)
     reproduce(work_dir, agent)
-    check_reproduce(work_dir)
     verify(work_dir, agent)
-    check_verify(work_dir)
