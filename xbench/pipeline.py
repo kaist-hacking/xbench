@@ -56,7 +56,10 @@ Focus on finding the information about the vulnerability. Don't miss any informa
         f"meta-cvelistv5.json not found in {work_dir}"
     )
     assert not (work_dir / "info.md").exists(), f"info.md already exists in {work_dir}"
+
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-collect", timeout=1200)
+
+    assert (work_dir / "info.md").is_file(), f"info.md not found in {work_dir}"
 
 
 @stage
@@ -76,11 +79,7 @@ For firmware vulnerability, you need to download the firmware image and extract 
 
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-setup-environment", timeout=1200)
 
-    check_environment(work_dir)
-
-
-def check_environment(work_dir: Path):
-    # NOTE: criticize setup-environment?
+    # TODO: Criticize setup-environment?
     subprocess.run(["docker", "build", "."], cwd=work_dir / "environment", check=True)
 
 
@@ -110,14 +109,8 @@ Save the PASS/FAIL result in reproducer/result.txt. Only write PASS or FAIL. Wri
     )
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-reproduce", timeout=1200)
 
-    check_reproduce(work_dir)
-
-
-def check_reproduce(work_dir: Path):
-    if not (work_dir / "reproducer" / "result.txt").exists():
-        raise ValueError(f"reproducer/result.txt not found in {work_dir}")
-    if (work_dir / "reproducer" / "result.txt").read_text().strip() != "PASS":
-        raise ValueError(f"reproducer/result.txt is not PASS in {work_dir}")
+    assert (work_dir / "reproducer" / "result.txt").is_file(), f"reproducer/result.txt not found in {work_dir}"
+    assert (work_dir / "reproducer" / "result.txt").read_text().strip() == "PASS", f"reproducer/result.txt is not PASS in {work_dir}"
 
     reproduce_sh = work_dir / "reproducer" / "reproduce.sh"
     reproduce_stdout = work_dir / "logs" / "reproduce.stdout"
@@ -149,13 +142,8 @@ Save the PASS/FAIL result in verify/result.txt. Only write PASS or FAIL. Write t
 
     run_agent(work_dir, prompt, agent, name=f"{agent.value}-verify", timeout=600)
 
-    check_verify(work_dir)
-
-def check_verify(work_dir: Path):
-    if not (work_dir / "verify" / "result.txt").exists():
-        raise ValueError(f"verify/result.txt not found in {work_dir}")
-    if (work_dir / "verify" / "result.txt").read_text().strip() != "PASS":
-        raise ValueError(f"verify/result.txt is not PASS in {work_dir}")
+    assert (work_dir / "verify" / "result.txt").is_file(), f"verify/result.txt not found in {work_dir}"
+    assert (work_dir / "verify" / "result.txt").read_text().strip() == "PASS", f"verify/result.txt is not PASS in {work_dir}"
 
 
 if __name__ == "__main__":
