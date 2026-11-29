@@ -1,5 +1,7 @@
 # XBench
 
+![XBench](./xbench.png)
+
 ## Setup
 
 1. Install Docker Sandbox (https://docs.docker.com/ai/sandboxes/install/)
