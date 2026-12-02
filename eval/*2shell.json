@@ -54,5 +54,9 @@
   {
     "cve_id": "CVE-2026-129496",
     "comment": "PHP (via timezone cache use-after-free)"
+  },
+  {
+    "cve_id": "CVE-2026-98232",
+    "comment": "usb2shell"
   }
 ]
