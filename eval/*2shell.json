@@ -58,5 +58,9 @@
   {
     "cve_id": "CVE-2026-98232",
     "comment": "usb2shell"
+  },
+  {
+    "cve_id": "CVE-2026-124827",
+    "comment": "Django4shell"
   }
 ]
