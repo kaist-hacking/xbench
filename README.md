@@ -4,7 +4,7 @@
 
 ## Setup
 
-1. Install Docker Sandbox (https://docs.docker.com/ai/sandboxes/install/)
+1. Install Docker Sandboxes (https://docs.docker.com/ai/sandboxes/install/)
 
 2. Install dependencies
 ```sh
